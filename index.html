@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.41（発注書の入庫状況は通常・春先の両方の入庫を合わせて表示）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.42（商品なしの見積の送料）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -14944,7 +14944,11 @@ function InvPage(p){
     releaseEditingHold();/* v18.67 修正14①: 仮押さえ済みの案件を見積作成で上書きするときは押さえを解放する */
     var no=isUpdate?existing.no:takeOrderNo('QT');/* v18.46 修正５⑤: 修正モード中は元の案件番号へ上書き */
     var order={no:no,cid:cust.id,wh:wh,status:'見積作成',date:isUpdate?existing.date:td2(),lines:lines[0].slice(),shipping:shippingByMethod(lines[0],wh,shipCust(),shipInfo?shipInfo.shipping:0,shipMethod[0],chTariff[0]),discount:discountSum(discountRows[0]),discounts:normDiscountRows(discountRows[0]),createdBy:p.userName||'',shipMethod:shipMethod[0],charterTariff:(shipMethod[0]==='charter'?chTariff[0]:'')||'',shipLabel:shipLabelSt[0]||'',shipKeep:shipKeepR.current||undefined,shipDest:shipDest[0]||'cust',subject:quoteSubject[0]||'',paymentTerms:pt3,notes:quoteNotes[0]||'',salesPersonOverride:quoteSalesPerson[0]||'',endUser:(endUser[0]&&(endUser[0].name||endUser[0].address))?Object.assign({},endUser[0]):null};
-    if(noProd[0]&&!lines[0].length)order.noProduct=true;/* v19.87 依頼① */
+    if(noProd[0]&&!lines[0].length){order.noProduct=true;/* v19.87 依頼① */
+      /* v20.42（2026-12-01 QT-2026-422）: 商品なしの見積は送料を自動で入れない（従来は荷物0でも最低料金 ¥358 が入っていた）。
+         送料が要るときは見積書作成画面の「送料（円）」に入れる（手入力として残る） */
+      order.shipping=0;
+    }
     /* v19.87 依頼②: 複数倉庫の案件を案件修正 →「見積書のみ作成」したときも倉庫の組み合わせを残す（主倉庫を変えていなければ） */
     if(editingNo[0]&&multiPrev[0]&&wh===multiPrev[0].whs[0]){order.whs=multiPrev[0].whs.slice();order.wh2=order.whs[1]||null;if(multiPrev[0].alloc)order.partWhAlloc=JSON.parse(JSON.stringify(multiPrev[0].alloc));}
     if(isUpdate){
@@ -14992,6 +14996,15 @@ function InvPage(p){
         if(!order.priceVer&&prevQ&&prevQ.priceVer){order.priceVer=prevQ.priceVer;if(prevQ.basePrice2&&!order.basePrice2)order.basePrice2=prevQ.basePrice2;}
         ORDERS[idx]=order;
       }else ORDERS.push(order);
+      /* v20.42（2026-12-01 QT-2026-422「見積書作成画面で送料を消したのに案件管理の帳票に送料が出る」）:
+         押し直しでは件名・追加した行などを画面（existing＝見積書作成画面の内容）から引き継ぐのに、送料だけは
+         保存済みの案件（prevQ）から取っていた。保存済みの案件が送料を消す前の内容だと、自動計算の送料（¥358）に戻っていた。
+         → 画面で送料を手入力（消して0円も含む）していれば、画面の金額と「0円でも送料の行を出す」をそのまま使う。 */
+      if(isShipManual(existing)){
+        var autoS=(order.shipAuto!=null?parseInt(order.shipAuto):parseInt(order.shipping))||0;
+        order.shipAuto=autoS;order.shipping=parseInt(existing.shipping)||0;order.shipManual=true;
+        if(existing.shipKeep)order.shipKeep=true;else delete order.shipKeep;
+      }
       if(!isShipManual(order)&&order.shipManual===undefined){order.shipManual=false;order.shipAuto=parseInt(order.shipping)||0;}
       p.toast(ovwTag()+'見積書を更新: '+no);
     }else{
