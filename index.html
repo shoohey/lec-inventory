@@ -7208,18 +7208,8 @@ function duplicateCustIds(){
    　プルダウンに「代理店: ○○」として出る（name/postal/address/phone を納品先へ流し込む）。 */
 var DEALERS=[];
 
-/* ========== UNIT COST MASTER (仕入れ単価マスタ) ========== */
-var UNIT_COST={
-  top:{sml:3000,ss:2500},base:{sml:2800,ss:2300},shelf:{sml:1500,ss:1200},
-  side:{S:2000,M:2200,L:2800,XL:3000,SS:1800,'3S':1800,SSA:3600},
-  back:{S:1500,M:1600,L:2000,XL:2200,SS:1200,'3S':1200,SSA:2400},
-  vj:{sml:100,ss:80},sj:{sml:80,ss:70},
-  handle:300,dial:500,dialH110:800,dialH111:800,dialDST:900,
-  totte:200,padlock:400,cylinder:1200,cylinderMaster:1500,coinReturn:1800,
-  /* v18.48 修正６①: SSα扉の原価を追加（doorH側に既にある SSA:3600 と同額。原価マスタ画面から変更可） */
-  door:{S:1800,M:2000,L:2500,XL:2800,SS:1500,'3S':1500,SSA:3600},
-  doorH:{S:1800,M:2000,L:2500,XL:2800,SS:1500,'3S':1500,SSA:3600}
-};
+/* v20.43（2026-12-01 ユーザー「仕入れ単価マスタは削除で」）: 直書きの仮単価 UNIT_COST と「単価マスタ」ボタンの画面を削除。
+   在庫資産は単価マスタ（PRICE_MASTER）の棚卸単価で計算する（buildAssetByLine）。 */
 
 /* ========== INCOMING STOCK (入庫予定) ========== */
 var INCOMING=[];/* {id,date,expectedDate,wh,items:[{lineId,key,sub,color,qty,label}],note,status:'予定'|'入庫済'} */
@@ -7607,6 +7597,7 @@ var PART_CODE_MAP={
   'masterKeyC|':['F00037','ＤSS-909シリンダー錠　マスターキー'],'masterKeyD|':['F00037','ＤSS-909シリンダー錠　マスターキー'],
   'masterKeyL|':['F00037','ＤSS-909シリンダー錠　マスターキー'],
   'dialKeyH110|':['F00028','４桁ダイヤル錠　検索用キー'],'dialKeyH111|':['F00028','４桁ダイヤル錠　検索用キー'],
+  'searchKey|':['F00028','４桁ダイヤル錠　検索用キー'],/* v20.43: 業者データ取込の「検索キー」（searchKey）も同じ単価（在庫資産で単価なしだった） */
   'dialKeyD003|':['F00028','４桁ダイヤル錠　検索用キー'],'dialKeyD018|':['F00028','４桁ダイヤル錠　検索用キー'],
   'coinReturn100|':['F00030','コインリターン錠'],/* カスタム部材「コナミ100円コインリターン錠」 */
   'totte_tw|':['F00017','トッテ'],
@@ -24067,7 +24058,7 @@ function PartsPage(p){
   var lastEdited=us(null);
   /* v18.42: 仮押さえ一覧サブタブを「全ライン横断」で表示するか（既定は従来どおり選択中ラインのみ） */
   var heldAllLines=us(false);
-  var showCostMaster=us(false),showAssetCalc=us(false);
+  var showAssetCalc=us(false);/* v20.43: 仕入れ単価マスタ（UNIT_COST）の画面は削除 */
   /* v14.1 C26: 期間指定の在庫表Excel出力 */
   var showPeriodExcel=us(false);
   var periodForm=us({from:'',to:''});
@@ -24769,7 +24760,6 @@ function PartsPage(p){
           h('button',{className:'btn btn-xs btn-or',onClick:function(){showHeldOrders[1](true);}},'仮押さえ案件'),
           h('button',{className:'btn btn-xs btn-pr',onClick:function(){showConfirmedOrders[1](true);}},'確定案件'),
           /* v19.91 依頼③: 「入庫予定」は 📋 発注書一覧（八木熊の左）へ移した */
-          h('button',{className:'btn btn-xs btn-tl',onClick:function(){showCostMaster[1](true);}},'単価マスタ'),
           h('button',{className:'btn btn-xs btn-pr',style:{marginLeft:0},onClick:function(){showAssetCalc[1](true);}},'在庫資産'),
           h('button',{className:'btn btn-xs btn-ol',onClick:function(){showEditLog[1](true);}},'履歴'),
           /* v14.2: 在庫項目マスタ管理 */
@@ -27223,31 +27213,6 @@ function PartsPage(p){
           },style:{marginTop:4}},'＋ 部材追加')
         ),
         h('div',{style:{marginBottom:4}},h('label',{style:{fontSize:9,fontWeight:600,color:'var(--g500)'}},'備考'),h('input',{className:'inp',value:incForm[0].note,onChange:function(e){var f=Object.assign({},incForm[0]);f.note=e.target.value;incForm[1](f);},placeholder:'例: 工場出荷分'}))
-      )
-    ):null,
-    /* Cost master modal (#6) */
-    showCostMaster[0]?h(Modal,{show:true,title:'仕入れ単価マスタ',w:600,onClose:function(){showCostMaster[1](false);},
-      footer:h('button',{className:'btn btn-ol',onClick:function(){showCostMaster[1](false);}},'閉じる')},
-      h('div',{style:{maxHeight:'60vh',overflow:'auto'}},
-        h('p',{style:{fontSize:9,color:'var(--g500)',marginBottom:8}},'各部材の仕入れ単価を編集できます。変更は即座に反映されます。'),
-        h('table',{className:'tbl'},
-          h('thead',null,h('tr',null,h('th',null,'部材名'),h('th',{style:{width:100}},'単価(税抜)'))),
-          h('tbody',null,structRowsAll.map(function(row){
-            var cost=row.sub!==undefined?(UNIT_COST[row.key]&&UNIT_COST[row.key][row.sub]||0):(UNIT_COST[row.key]||0);
-            return h('tr',{key:row.label},
-              h('td',{style:{fontWeight:600}},row.label),
-              h('td',null,h('input',{className:'inp',type:'number',min:0,disabled:RO_,value:cost,onChange:function(e){
-                if(RO_){p.toast('読み取り専用モード中は単価を変更できません');return;}
-                var v=parseInt(e.target.value)||0;
-                if(row.sub!==undefined){
-                  if(typeof UNIT_COST[row.key]!=='object')UNIT_COST[row.key]={};
-                  UNIT_COST[row.key][row.sub]=v;
-                }else{UNIT_COST[row.key]=v;}
-                bump[1](bump[0]+1);
-              },style:{width:90,textAlign:'right'}}))
-            );
-          }))
-        )
       )
     ):null,
     /* Asset calculation modal (#7) - v14 C27: Excel出力対応 */
