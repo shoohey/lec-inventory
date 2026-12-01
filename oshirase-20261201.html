@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<title>【在庫管理システム】12月1日の更新のお知らせ（v20.39〜v20.44）</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f7fa;--tx:#1a1a2e;--tx2:#4a5568;--ac:#1e3a5f;
+  --ok:#276749;--wn:#975a16;--er:#c53030;--bd:#e2e8f0;
+  --wnbg:#fffaf0;--erbg:#fff5f5;--okbg:#f0fff4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:'Noto Sans JP',system-ui,sans-serif;font-weight:400;
+  font-size:16px;line-height:1.9;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 72px}
+
+/* ===== ヘッダー ===== */
+header{background:var(--ac);color:#fff;padding:36px 0 30px;margin-bottom:34px}
+header .wrap{padding-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;opacity:.82;margin:0 0 10px}
+h1{font-size:28px;line-height:1.45;font-weight:900;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;opacity:.95}
+.badge{
+  font-family:Inter,'Noto Sans JP',sans-serif;font-weight:800;font-size:14px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 13px;letter-spacing:.02em;
+}
+
+/* ===== 導入 ===== */
+.lead{font-size:16px;margin:0 0 26px}
+.lead p{margin:0 0 12px}
+.note{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:14px 18px;font-size:14px;color:var(--tx2);margin:0 0 30px;line-height:1.85;
+}
+.note b{color:var(--tx)}
+
+/* ===== 目次 ===== */
+nav.toc{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:18px 22px;margin:0 0 40px;box-shadow:0 4px 16px rgba(0,0,0,.06);
+}
+nav.toc h2{font-size:12px;letter-spacing:.14em;color:var(--ac);font-weight:700;margin:0 0 10px}
+nav.toc ol{margin:0;padding-left:1.35em}
+nav.toc li{font-size:14px;line-height:1.95}
+nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{color:var(--ac);border-bottom-color:var(--bd)}
+nav.toc .tag{font-size:11px;font-weight:700;color:var(--er);margin-left:6px}
+
+/* ===== セクション ===== */
+h2.sec{
+  font-size:13px;letter-spacing:.14em;font-weight:700;color:var(--ac);
+  margin:44px 0 16px;padding-bottom:9px;border-bottom:2px solid var(--ac);
+}
+.item{
+  border:1px solid var(--bd);border-radius:8px;background:var(--bg);
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:22px 24px;margin:0 0 18px;scroll-margin-top:18px;
+}
+.item.key{border-left:5px solid var(--er)}
+h3{font-size:18px;line-height:1.55;font-weight:700;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h3 .n{
+  font-family:Inter,sans-serif;font-weight:800;font-size:20px;color:var(--ac);
+  min-width:1.4em;
+}
+.pill{
+  font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;
+  padding:2px 8px;line-height:1.7;white-space:nowrap;
+}
+.pill.imp{background:var(--erbg);color:var(--er);border:1px solid #f5c6c0}
+.pill.fix{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.pill.add{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.item p{margin:10px 0 0}
+.item ul{margin:10px 0 0;padding-left:1.3em}
+.item li{margin:4px 0}
+.item li::marker{color:var(--ac)}
+.sub{font-size:14px;color:var(--tx2)}
+
+/* 変更前後 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+.ba>div{border:1px solid var(--bd);border-radius:8px;padding:14px 16px;background:var(--bg2);font-size:14px;line-height:1.85}
+.ba .now{background:#f3f7fc;border-color:#c9d9ea}
+.ba h4{font-size:11px;letter-spacing:.1em;font-weight:700;margin:0 0 8px;color:var(--tx2)}
+.ba .now h4{color:var(--ac)}
+.ba .step{margin:0 0 6px}
+.ba .step:last-child{margin-bottom:0}
+.arw{color:var(--ac);font-weight:700}
+
+/* 操作手順 */
+.how{
+  background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--ac);
+  border-radius:0 8px 8px 0;padding:12px 16px;margin:14px 0 0;font-size:14px;line-height:1.85;
+}
+.how b{color:var(--ac);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+kbd{
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;
+  background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;
+}
+.warnbox{
+  background:var(--wnbg);border:1px solid #f0d9a8;border-radius:8px;
+  padding:12px 16px;margin:14px 0 0;font-size:14px;color:#6b3f0a;line-height:1.85;
+}
+.ex{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:12px 16px;margin:12px 0 0;font-size:14px;line-height:1.9;
+}
+.ex .lbl{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--tx2);display:block;margin-bottom:4px}
+.ex s{color:#94a3b8;text-decoration-thickness:1px}
+.ex strong{color:var(--ac)}
+
+/* ===== フッター ===== */
+.foot{
+  margin-top:48px;padding-top:24px;border-top:1px solid var(--bd);
+  font-size:14px;color:var(--tx2);line-height:1.9;
+}
+.foot a{color:var(--ac)}
+details.chat{
+  margin-top:28px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);
+}
+details.chat summary{
+  cursor:pointer;padding:12px 18px;font-size:13px;font-weight:700;color:var(--ac);list-style:none;
+}
+details.chat summary::-webkit-details-marker{display:none}
+details.chat summary::before{content:'▶ ';font-size:10px}
+details.chat[open] summary::before{content:'▼ '}
+details.chat .body{padding:0 18px 18px}
+details.chat textarea{
+  width:100%;height:230px;font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.85;
+  border:1px solid var(--bd);border-radius:6px;padding:12px;background:#fff;color:var(--tx);resize:vertical;
+}
+.copy{
+  margin-top:10px;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
+  background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer;
+}
+.copy:hover{background:#2a4f7a}
+
+@media (max-width:640px){
+  body{font-size:15px}
+  header{padding:28px 0 24px}
+  h1{font-size:22px}
+  h3{font-size:16px}
+  .item{padding:18px 16px}
+  .ba{grid-template-columns:1fr}
+  nav.toc{padding:16px 18px}
+}
+@media print{
+  header{background:#fff;color:var(--tx);border-bottom:2px solid var(--ac)}
+  .badge{border-color:var(--bd);background:var(--bg2);color:var(--ac)}
+  .item{box-shadow:none;break-inside:avoid}
+  nav.toc,details.chat{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">LEC 在庫管理・見積システム</p>
+    <h1>請求書送付のチェックはステータス欄に・帳票をまとめて印刷<br>在庫資産は棚卸単価で ほか 更新のお知らせ</h1>
+    <div class="meta">
+      <span class="badge">v20.44</span>
+      <span>2026年12月1日 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="lead">
+    <p>各位</p>
+    <p>在庫管理システムを更新しました（11月26日・12月1日の更新分 v20.39〜v20.44）。<b>請求書送付のチェックの場所が、案件管理のステータス欄に変わりました。</b></p>
+    <p>請求書を送る方は<b>1番</b>、帳票を印刷する方は<b>2番</b>、見積を作る方は<b>3番</b>、発注書・入庫を扱う方は<b>4番</b>、在庫資産を見る方は<b>5番</b>をご確認ください。</p>
+  </div>
+
+  <p class="note">
+    画面右上のバージョン表示が <b>v20.44</b> になっていない場合は、ページを再読み込み（F5）してください。<br>
+    <b>開いたままの画面も、必ず一度再読み込みしてください。</b><br>
+    システムはこちら → <a href="./" style="color:var(--ac)">在庫管理システムを開く</a>
+  </p>
+
+  <nav class="toc">
+    <h2>もくじ</h2>
+    <ol>
+      <li><a href="#s1">請求書送付のチェックはステータス欄に（出荷完了から）</a><span class="tag">重要</span></li>
+      <li><a href="#s2">帳票をチェックして、まとめて印刷できます</a></li>
+      <li><a href="#s3">商品なしの見積で、消した送料が帳票に出る不具合</a></li>
+      <li><a href="#s4">発注書の入庫状況は、通常・春先のどちらで入庫しても反映</a></li>
+      <li><a href="#s5">部材在庫一覧の「在庫資産」は棚卸単価で計算</a></li>
+      <li><a href="#s6">日本ロッカー販売の代理店帳票の住所</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 案件管理・帳票 ============ -->
+  <h2 class="sec">案件管理・帳票</h2>
+
+  <section class="item key" id="s1">
+    <h3><span class="n">1</span><span>請求書送付のチェックはステータス欄に（出荷完了から）<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <p>請求書を送ったかどうかのチェックは、これまで「✅ 納品完了」タブの「請求書送付」列にありました。<b>ステータスを出荷完了にした時点で、案件管理のステータス欄にチェックが出る</b>ようにしました。</p>
+    <div class="ba">
+      <div><h4>これまで</h4><p class="step">納品完了になってから、「✅ 納品完了」タブの「請求書送付」列でチェック</p></div>
+      <div class="now"><h4>これから</h4><p class="step">出荷完了になったら、一覧の<b>ステータス欄</b>の「請求書送付」にチェック</p></div>
+    </div>
+    <ul>
+      <li>チェックすると送付日（今日）が入ります。別の日に送ったときはカレンダーで直してください。請求書を分けている案件は、紙ごとにチェックします。</li>
+      <li>納品完了になった案件も、ステータス欄でチェックできます（チェックし忘れたときに後から記録できます）。</li>
+      <li>「✅ 納品完了」タブの<b>「請求書送付」列は残っています</b>。チェックはなくなり、「送付済 日付・記録者」または赤字の「<b>未送付</b>」が出ます。送り漏れの確認に使ってください。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s2">
+    <h3><span class="n">2</span><span>帳票をチェックして、まとめて印刷できます<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>「📄帳票の出力」の画面で、<b>チェックを入れた帳票だけを1回の印刷でまとめて出せる</b>ようにしました。</p>
+    <div class="how"><b>操作</b>案件管理 →「📄帳票」→ 出したい帳票の左にチェック → <kbd>🖨 チェックした帳票をまとめて印刷</kbd></div>
+    <ul>
+      <li>帳票ごとに改ページされます。並び順は画面の並び（見積書→出荷指示書→請求書→物品受領書→納品書）です。</li>
+      <li><kbd>☑ 全部チェック</kbd> で、出せる帳票を全部選べます。</li>
+      <li>中身は、帳票のボタンを1つずつ押したときと同じです（出荷指示書が倉庫ごとに分かれるとき・請求書を分けているときは全部の枚数が入ります）。</li>
+      <li>「🏷代理店帳票」の画面でも同じようにまとめて印刷できます。</li>
+      <li><b>チャーター発注書は対象外</b>です。記載内容を確認する画面があるため、今までどおり個別に出してください。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s3">
+    <h3><span class="n">3</span><span>商品なしの見積で、消した送料が帳票に出る不具合<span class="pill fix" style="margin-left:8px">修正</span></span></h3>
+    <p>製品を選ばずに作る見積（商品なしの見積）で、見積書作成画面で送料を消したのに、案件管理の帳票に送料が出ることがありました。</p>
+    <ul>
+      <li>商品なしの見積は、<b>送料を自動で入れない</b>ようにしました（必要なときは送料欄に入力してください）。</li>
+      <li>見積書作成画面で送料を直してから見積作成を押し直したときは、<b>画面に入っている送料</b>で保存するようにしました。</li>
+    </ul>
+  </section>
+
+  <!-- ============ 発注書・在庫 ============ -->
+  <h2 class="sec">発注書・在庫</h2>
+
+  <section class="item" id="s4">
+    <h3><span class="n">4</span><span>発注書の入庫状況は、通常・春先のどちらで入庫しても反映<span class="pill fix" style="margin-left:8px">変更</span></span></h3>
+    <p>発注書の一覧は通常と春先で共通ですが、入庫処理は通常・春先で別々です。そのため、<b>片方で入庫した発注書が、もう片方の画面ではずっと未入庫（未納）のまま</b>残っていました。</p>
+    <p>どちらで入庫予定を登録・入庫処理しても、<b>両方の画面で同じ入庫状況</b>（入庫済・入庫予定・未納）が出るようにしました。</p>
+    <ul>
+      <li>もう片方で登録した分には「（春先で入庫）」「（通常で登録）」のように添え書きが出ます。</li>
+      <li>八木熊の回答取込で、もう片方に未入庫の予定があるときは「二重にならないよう、どちらか一方で登録」と注意が出ます。</li>
+      <li>在庫と入庫処理そのものは、今までどおり通常・春先それぞれで行います。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s5">
+    <h3><span class="n">5</span><span>部材在庫一覧の「在庫資産」は棚卸単価で計算<span class="pill fix" style="margin-left:8px">修正</span></span></h3>
+    <p>部材在庫一覧の「在庫資産」は、これまで仮の単価で計算していて、日本製・台湾製などのラインを選び直すと金額が変わっていました。</p>
+    <ul>
+      <li>単価を、単価マスタの<b>棚卸単価</b>にしました。日本製・台湾製・Sαでそれぞれの棚卸単価です。</li>
+      <li>どのラインを選んでいても<b>同じ金額</b>（全ラインの在庫の合計）になります。鍵・錠前は「鍵・錠前（全ライン共通）」として1回だけ数えます。</li>
+      <li>棚卸単価が入っていない部材は、金額に入れず「単価なし」と表示します。</li>
+      <li>Excel出力・日付指定スナップショットの在庫資産も同じ計算です。</li>
+      <li>使っていなかった「<b>単価マスタ</b>」ボタン（仕入れ単価マスタの画面）はなくしました。</li>
+      <li>画面に出ていなかった古い「検索キー」の在庫データ（種類の区別がないもの）は削除しました。各ダイヤル錠検索キーの在庫は変わりません。</li>
+    </ul>
+  </section>
+
+  <!-- ============ 代理店帳票 ============ -->
+  <h2 class="sec">代理店帳票</h2>
+
+  <section class="item" id="s6">
+    <h3><span class="n">6</span><span>日本ロッカー販売の代理店帳票の住所<span class="pill fix" style="margin-left:8px">変更</span></span></h3>
+    <p>日本ロッカー販売の代理店帳票の会社欄の住所を、<b>LECと同じ住所（〒120-0005 東京都足立区綾瀬7-4-1）</b>にしました。</p>
+    <ul>
+      <li>電話・FAX・登録番号は日本ロッカー販売のままです。</li>
+    </ul>
+  </section>
+
+  <div class="foot">
+    <p>不明な点・動きがおかしい点があれば、<b>案件番号と、画面のどこで何をしたか</b>を添えてご連絡ください。</p>
+  </div>
+
+  <details class="chat">
+    <summary>チャットで送る用の短縮版（コピーできます）</summary>
+    <div class="body">
+      <textarea id="short" readonly>【在庫管理システム更新 v20.39〜v20.44】
+・★請求書送付のチェックは、出荷完了になったら案件管理のステータス欄に出ます。納品完了タブの「請求書送付」列はチェックがなくなり、送付日か「未送付」を表示します
+・📄帳票の出力で、チェックを入れた帳票だけをまとめて1回で印刷できます（🏷代理店帳票も。チャーター発注書は別に出します）
+・商品なしの見積は送料を自動で入れません。見積書作成画面で直した送料がそのまま帳票に出ます
+・発注書の入庫状況は、通常・春先のどちらで入庫しても両方の画面に反映されます
+・部材在庫一覧の「在庫資産」は棚卸単価で計算し、どのラインを選んでも同じ金額に。「単価マスタ」ボタンはなくしました
+・日本ロッカー販売の代理店帳票の住所をLECと同じ住所に
+詳しくはこちら：https://shoohey.github.io/lec-inventory/oshirase-20261201.html
+画面右上が v20.44 になっていなければ再読み込み（F5）してください。</textarea>
+      <button class="copy" id="cp" type="button">この内容をコピー</button>
+    </div>
+  </details>
+
+</div>
+
+<script>
+document.getElementById('cp').addEventListener('click',function(){
+  var t=document.getElementById('short'),b=this;
+  t.select();t.setSelectionRange(0,99999);
+  var done=function(){b.textContent='コピーしました';setTimeout(function(){b.textContent='この内容をコピー';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done();}catch(e){}});
+  }else{try{document.execCommand('copy');done();}catch(e){}}
+});
+</script>
+
+</body>
+</html>
