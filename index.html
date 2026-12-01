@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.43（在庫資産は棚卸単価で計算）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.44（請求書送付はステータス欄・帳票をまとめて印刷）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -9752,6 +9752,26 @@ function paidInvoicesHTML(targets){
   }
   return first.replace('</body>',rest+'</body>');
 }
+/* ===== v20.44（2026-12-01 ユーザー「帳票の出力で、チェックを入れた帳票だけまとめて出せるように」） =====
+   📄帳票の出力（generateQuoteHTML の帳票は見た目の CSS が共通）・🏷代理店帳票（agentDocHTML 系も共通）の中で、
+   チェックした帳票を1回の印刷にまとめる（帳票ごとに改ページ）。各帳票の HTML は帳票ボタン1つ押したときと同じもの。
+   見積書の複数枚への組み直し（QUOTE_PAGINATE_SCRIPT）は本文の中の script ごと引き継ぐ（見積書は1案件1枚なので1つだけ）。 */
+function mergePrintHTML(htmls){
+  htmls=(htmls||[]).filter(Boolean);
+  if(!htmls.length)return '';
+  var first=htmls[0],rest='';
+  for(var i=1;i<htmls.length;i++){
+    var m=/<body[^>]*>([\s\S]*)<\/body>/.exec(htmls[i]);
+    rest+='<div style="page-break-before:always;break-before:page"></div>'+(m?m[1]:'');
+  }
+  return first.replace('</body>',rest+'</body>');
+}
+/* 📄帳票の出力のボタン1つで出る HTML（全枚数ぶん）と同じもの。出荷指示書の倉庫/タイプ別・請求書/納品書の分割も含む */
+function docPrintAllHTML(order,t){
+  if(t==='shipping'&&shipDocSplits(order).length>1)return shipAllSplitsHTML(order);
+  if(invSplitApplies(t)&&invSplitCount(order)>1)return invAllSheetsHTML(order,t);
+  return generateQuoteHTML(order,t).html;
+}
 function shipAllSplitsHTML(order){
   var sp=shipDocSplits(order);
   if(sp.length<=1)return generateQuoteHTML(order,'shipping').html;
@@ -11670,8 +11690,8 @@ var HELP_QA=[
     steps:['見積のときに送付方法を「チャーター」にしておく','「案件管理」の「📄帳票」で「チャーター発注書」を選ぶ','積込場所などを確かめて印刷する'],
     tip:'積込場所の住所・電話番号は一度入れると次回から自動で入ります。',rel:['docs-print']},
   /* ----- 出荷・入金 ----- */
-  {id:'ship-invsent',cat:'ship',tab:'orders',ver:'v19.93',q:'請求書を送ったことを記録したい',kw:['請求書','送付','発送','送った','郵送','請求書送付'],
-    steps:['「案件管理」の「✅ 納品完了」タブで案件を探す','ステータスの右の「請求書送付」にチェックを入れる','送付日は今日が入ります。別の日に送ったときはカレンダーで直す'],
+  {id:'ship-invsent',cat:'ship',tab:'orders',ver:'v20.44',q:'請求書を送ったことを記録したい',kw:['請求書','送付','発送','送った','郵送','請求書送付'],
+    steps:['「案件管理」で出荷完了（または納品完了）の案件を探す','ステータス欄の「請求書送付」にチェックを入れる（出荷完了にすると出ます）','送付日は今日が入ります。別の日に送ったときはカレンダーで直す','「✅ 納品完了」タブの「請求書送付」列で、送付日（未送付）を一覧で見られます'],
     tip:'請求書を分けている案件は、紙ごとにチェックします。チェックを外すと送付日も消えます。',rel:['ship-paid']},
   {id:'ship-paid',cat:'ship',tab:'orders',ver:'v19.57',q:'入金があったので記録したい',kw:['入金','入金確認','支払','振込','入金済'],
     steps:['「案件管理」で案件を探す（納品完了の案件は「✅ 納品完了」タブ）','入金の欄の「入金確認」にチェックを入れる','請求書を分けている案件は、紙ごとにチェックする'],
@@ -17167,6 +17187,7 @@ function OrdersPage(p){
   var sortKey=us('delivery');
   /* v18.79 修正20②: 案件管理の操作欄「📄帳票」で開く帳票選択モーダル */
   var docPick=us(null);
+  var docSel=us({no:'',set:{}}),agentSel=us({no:'',set:{}});/* v20.44: 帳票の出力でまとめて印刷する帳票のチェック（案件番号ごと） */
   /* v20.13: 代理店帳票（出力の画面・手修正の画面） */
   var agentPick=us(null);
   /* v20.14: 代理店帳票の見積書作成画面（見積書作成画面と同じく、直した内容は即プレビュー・保存。保存は打ち終わって少し後にまとめて） */
@@ -17550,6 +17571,34 @@ function OrdersPage(p){
     saveAll();
     freeEditBroadcast(p.userName||'',o.no+lbl+(on?' 請求書送付':' 請求書送付解除'),o.no);
     p.bump&&p.bump();
+  }
+  /* ===== v20.44（2026-12-01 ユーザー「請求書を発送したかのチェックは、出荷完了にした時点でステータス欄に出す」） =====
+     従来（v19.93）は納品完了タブの「請求書送付」列にチェックがあった。チェックはステータス欄へ移し、
+     ステータスが出荷完了・納品完了の案件に出す（納品完了タブの列は記録の表示だけ）。中身（送付日・紙ごと）は v19.93 のまま。 */
+  function invSentBox(o){
+    if(!o||isLostOrder(o)||(o.status!=='出荷完了'&&o.status!=='納品完了'))return null;
+    return h('div',{'data-invsentbox':o.no,style:{marginTop:3,padding:'2px 5px',border:'1px solid '+(invSentCount(o)>=invSplitCount(o)?'#BFDBFE':'#FDE68A'),background:invSentCount(o)>=invSplitCount(o)?'#EFF6FF':'#FFFBEB',borderRadius:4,minWidth:120}},(function(){
+      var nInv=invSplitCount(o),sm=invSentOf(o);
+      function chk(i,text){
+                var st=sm[String(i)];
+                return h('div',{key:'is'+i},
+                  h('label',{style:{display:'flex',alignItems:'center',gap:4,marginTop:3,fontSize:9,fontWeight:700,cursor:FREE_RO_?'not-allowed':'pointer',color:st?'#1e3a5f':'var(--g500)'},
+                    title:st?('請求書送付済み'+(st.at?'（送付日 '+st.at+(st.by?' '+st.by:'')+'）':'')):'請求書を送ったらチェックを入れてください'},
+                    h('input',{type:'checkbox','data-invsentchk':o.no+':'+i,checked:!!st,disabled:!!FREE_RO_,onChange:function(e){toggleInvSent(o,i,e.target.checked);}}),
+                    text),
+                  /* チェックを入れたら送付日（既定はチェックを入れた日。カレンダーで別の日に直せる） */
+                  st?h('label',{style:{display:'flex',alignItems:'center',gap:3,fontSize:8,color:'var(--g500)',marginLeft:16,marginTop:2}},'送付日',
+                    h('input',{className:'inp',type:'date','data-invsentdate':o.no+':'+i,style:{fontSize:9,padding:'1px 3px',height:20,width:118},
+                      value:st.at||'',disabled:!!FREE_RO_,title:'請求書の送付日',
+                      onChange:function(e){setInvSentDate(o,i,e.target.value);}})):null,
+                  st&&st.by?h('div',{style:{fontSize:8,color:'var(--g400)',marginTop:1,marginLeft:16}},'記録: '+st.by):null);
+              }
+              if(nInv<=1)return chk(0,sm['0']?'送付済':'請求書送付');
+              return h('div',null,
+                h('div',{style:{fontSize:8,fontWeight:700,color:'#975a16',marginTop:3},title:'請求書を'+nInv+'枚に分けている案件です。送ったものからチェックしてください'},
+                  '請求書'+nInv+'枚 '+invSentCount(o)+'/'+nInv+'送付'),
+                Array.apply(null,{length:nInv}).map(function(_,i){return chk(i,(i+1)+'枚目'+(sm[String(i)]?' 送付済':''));}));
+                })());
   }
   function setInvSentDate(o0,idx,at){
     if(FREE_RO_){p.toast(FREE_RO_MSG);return;}/* v19.100 */
@@ -18137,30 +18186,24 @@ function OrdersPage(p){
               /* v18.38 修正箇所3⑥: 仮押さえを解除した案件は、解除日時と解除者をステータス欄に表示する */
               o.holdReleasedAt?h('div',{style:{marginTop:2,fontSize:8,color:'#975a16',lineHeight:1.4},title:'仮押さえ解除の記録'},
                 '仮押さえ解除 '+o.holdReleasedAt+(o.holdReleasedBy?'（'+o.holdReleasedBy+'）':'')
-              ):null
+              ):null,
+              invSentBox(o)/* v20.44: 請求書送付のチェック（出荷完了から） */
             ),
-            /* ===== v19.93: 納品完了タブの「請求書送付」列（ステータスの右）。入金確認と同じ形 ===== */
-            baseTab[0]==='done'?h('td',{style:{minWidth:132},'data-invsent':o.no},(function(){
+            /* ===== v19.93: 納品完了タブの「請求書送付」列（ステータスの右）。
+               v20.44（2026-12-01 ユーザー）: チェックはステータス欄へ移した（出荷完了から出る）。この列は記録（送付日・記録者）の表示だけ ===== */
+            baseTab[0]==='done'?h('td',{style:{minWidth:110},'data-invsent':o.no},(function(){
               var nInv=invSplitCount(o),sm=invSentOf(o);
-              function chk(i,text){
+              function rec(i,head){
                 var st=sm[String(i)];
-                return h('div',{key:'is'+i},
-                  h('label',{style:{display:'flex',alignItems:'center',gap:4,marginTop:3,fontSize:9,fontWeight:700,cursor:FREE_RO_?'not-allowed':'pointer',color:st?'#1e3a5f':'var(--g500)'},
-                    title:st?('請求書送付済み'+(st.at?'（送付日 '+st.at+(st.by?' '+st.by:'')+'）':'')):'請求書を送ったらチェックを入れてください'},
-                    h('input',{type:'checkbox','data-invsentchk':o.no+':'+i,checked:!!st,disabled:!!FREE_RO_,onChange:function(e){toggleInvSent(o,i,e.target.checked);}}),
-                    text),
-                  /* チェックを入れたら送付日（既定はチェックを入れた日。カレンダーで別の日に直せる） */
-                  st?h('label',{style:{display:'flex',alignItems:'center',gap:3,fontSize:8,color:'var(--g500)',marginLeft:16,marginTop:2}},'送付日',
-                    h('input',{className:'inp',type:'date','data-invsentdate':o.no+':'+i,style:{fontSize:9,padding:'1px 3px',height:20,width:118},
-                      value:st.at||'',disabled:!!FREE_RO_,title:'請求書の送付日',
-                      onChange:function(e){setInvSentDate(o,i,e.target.value);}})):null,
-                  st&&st.by?h('div',{style:{fontSize:8,color:'var(--g400)',marginTop:1,marginLeft:16}},'記録: '+st.by):null);
+                return h('div',{key:'ir'+i,'data-invsentrec':o.no+':'+i,style:{marginTop:3,fontSize:9,lineHeight:1.4}},
+                  head?h('span',{style:{fontWeight:700,color:'var(--g500)'}},head+' '):null,
+                  st?h('span',{style:{fontWeight:700,color:'#1e3a5f'}},'送付済'+(st.at?' '+st.at:'')):h('span',{style:{fontWeight:700,color:'#c53030'}},'未送付'),
+                  st&&st.by?h('div',{style:{fontSize:8,color:'var(--g400)'}},'記録: '+st.by):null);
               }
-              if(nInv<=1)return chk(0,sm['0']?'送付済':'請求書送付');
+              if(nInv<=1)return rec(0,'');
               return h('div',null,
-                h('div',{style:{fontSize:8,fontWeight:700,color:'#975a16',marginTop:3},title:'請求書を'+nInv+'枚に分けている案件です。送ったものからチェックしてください'},
-                  '請求書'+nInv+'枚 '+invSentCount(o)+'/'+nInv+'送付'),
-                Array.apply(null,{length:nInv}).map(function(_,i){return chk(i,(i+1)+'枚目'+(sm[String(i)]?' 送付済':''));}));
+                h('div',{style:{fontSize:8,fontWeight:700,color:'#975a16',marginTop:3}},'請求書'+nInv+'枚 '+invSentCount(o)+'/'+nInv+'送付'),
+                Array.apply(null,{length:nInv}).map(function(_,i){return rec(i,(i+1)+'枚目');}));
             })()):null,
             /* ===== v18.67 修正14⑤: 納品完了タブの「総金額 ／ 入金」列 =====
                上段に案件の総金額（税込）、下段に入金チェックボックスを置く（依頼: 総金額は入金チェックの上部）。
@@ -19249,12 +19292,30 @@ function OrdersPage(p){
     workReg[0]?h(WorkRegModal,{key:workReg[0].order.no,order:workReg[0].order,focus:workReg[0].focus,userName:p.userName,toast:p.toast,zi:1100,
       onSaved:function(){p.bump&&p.bump();},onClose:function(){workReg[1](null);}}):null,
     docPick[0]?h(Modal,{show:true,title:'📄 帳票の出力 — '+docPick[0].no,w:460,onClose:function(){docPick[1](null);},
-      footer:h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end'}},
-        h('button',{className:'btn btn-ol',onClick:function(){docPick[1](null);}},'閉じる'))},
+      footer:(function(){
+        /* v20.44: チェックした帳票をまとめて印刷（並びは画面の並び） */
+        var o0=docPick[0],sel=(docSel[0].no===o0.no)?docSel[0].set:{};
+        var avail=['quote','shipping','invoice','receipt','delivery'].filter(function(t){return docsForStatus(o0.status,o0).indexOf(t)>=0;});
+        var picked=avail.filter(function(t){return sel[t];});
+        return h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end',alignItems:'center',flexWrap:'wrap'}},
+          avail.length>1?h('button',{className:'btn btn-xs btn-ol','data-docselall':'1',onClick:function(){
+            var all=picked.length<avail.length,ns={};if(all)avail.forEach(function(t){ns[t]=true;});docSel[1]({no:o0.no,set:ns});
+          }},picked.length<avail.length?'☑ 全部チェック':'☐ チェックを外す'):null,
+          h('button',{className:'btn btn-pr','data-docbatch':'1',disabled:!picked.length,style:{fontWeight:700},
+            title:'チェックを入れた帳票を、帳票ごとに改ページして1回の印刷で出します',
+            onClick:function(){
+              var lo=liveOrder(o0)||o0;
+              if(picked.indexOf('shipping')>=0&&agentPrepayUnpaid(lo)){p.toast(AGENT_PREPAY_MSG);return;}
+              var html=mergePrintHTML(picked.map(function(t){return docPrintAllHTML(lo,t);}));
+              if(!openPrintWindow(html))p.toast('ポップアップを許可してください');
+            }},'🖨 チェックした帳票をまとめて印刷'+(picked.length?'（'+picked.length+'）':'')),
+          h('button',{className:'btn btn-ol',onClick:function(){docPick[1](null);}},'閉じる'));
+      })()},
       h('div',{style:{padding:4}},
         h('div',{style:{fontSize:10,color:'var(--g500)',marginBottom:8,lineHeight:1.7}},
           (function(){var c=CUSTS.find(function(x){return x.id===docPick[0].cid;});return c?c.name:'';})(),
           h('br'),'出したい帳票を選ぶと印刷用のウィンドウが開きます。',
+          h('br'),'左のチェックを入れた帳票は、下の「まとめて印刷」で1回の印刷にまとめて出せます（チャーター発注書は記載内容の確認があるため別に出します）。',
           /* v18.84 修正22①: 出せる帳票はステータスで決まる（DOCS_BY_STATUS）。何が出せるかを画面にも書く */
           h('br'),h('span',{style:{color:'#975a16'}},'※ステータス「'+stLabel(docPick[0].status)+'」の案件で出せるのは '
             +docsForStatus(docPick[0].status,docPick[0]).map(function(t){return DOC_TYPE_LABELS[t];}).join('・')+' です。')),
@@ -19274,8 +19335,17 @@ function OrdersPage(p){
              v18.96: 納品書も同じ分け方で分かれる（invSplitApplies）。物品受領書は対象外。 */
           var invN=invSplitApplies(d[0])?invSplitCount(docPick[0]):1;
           var invMulti=invN>1;
+          var selOn=docSel[0].no===docPick[0].no&&!!docSel[0].set[d[0]];
           return h('div',{key:d[0]},
-            h('button',{className:'btn',style:{display:'block',width:'100%',textAlign:'left',marginBottom:5,padding:'7px 10px'},
+            h('div',{style:{display:'flex',alignItems:'stretch',gap:6,marginBottom:5}},
+            /* v20.44: まとめて印刷する帳票のチェック（チャーター発注書は記載内容の確認画面を通すので対象外） */
+            d[0]!=='charter'?h('label',{title:'チェックを入れると下の「まとめて印刷」に入ります',style:{display:'flex',alignItems:'center',padding:'0 4px',cursor:'pointer'}},
+              h('input',{type:'checkbox','data-docsel':d[0],checked:selOn,style:{width:16,height:16},onChange:function(e){
+                var cur=(docSel[0].no===docPick[0].no)?Object.assign({},docSel[0].set):{};
+                if(e.target.checked)cur[d[0]]=true;else delete cur[d[0]];
+                docSel[1]({no:docPick[0].no,set:cur});
+              }})):h('span',{style:{width:24,flexShrink:0}}),
+            h('button',{className:'btn',style:{display:'block',flex:1,textAlign:'left',padding:'7px 10px'},
               onClick:function(){
                 if((d[0]==='shipping'||d[0]==='charter')&&agentPrepayUnpaid(docPick[0])){p.toast(AGENT_PREPAY_MSG);return;}/* v20.13 */
                 if(multi){if(!openPrintWindow(shipAllSplitsHTML(docPick[0])))p.toast('ポップアップを許可してください');return;}
@@ -19286,7 +19356,7 @@ function OrdersPage(p){
               h('div',{style:{fontWeight:700,fontSize:12,color:'var(--nv)'}},'📄 '+d[1]+(multi?('（全'+dsp.length+'枚）'):'')+(invMulti?('（全'+invN+'枚）'):'')),
               h('div',{style:{fontSize:9,color:'var(--g500)',fontWeight:400,whiteSpace:'normal',lineHeight:1.5}},
                 multi?('倉庫／部材のタイプごとに '+dsp.length+' 枚に分かれます（'+dsp.map(function(s){return s.label;}).join('・')+'）。押すと全'+dsp.length+'枚をまとめて印刷します')
-                :invMulti?((d[0]==='invoice'?'請求を ':'請求書に合わせて ')+invN+' 枚に分けています。押すと全'+invN+'枚をまとめて印刷します'):(((d[0]==='shipping'||d[0]==='charter')&&agentPrepayUnpaid(docPick[0]))?h('span',{style:{color:'#c53030',fontWeight:700}},'🔒 '+AGENT_PREPAY_MSG):d[2]))),
+                :invMulti?((d[0]==='invoice'?'請求を ':'請求書に合わせて ')+invN+' 枚に分けています。押すと全'+invN+'枚をまとめて印刷します'):(((d[0]==='shipping'||d[0]==='charter')&&agentPrepayUnpaid(docPick[0]))?h('span',{style:{color:'#c53030',fontWeight:700}},'🔒 '+AGENT_PREPAY_MSG):d[2])))),
             /* 1枚ずつ出したいとき用のボタン（倉庫ごと／タイプごと） */
             multi?h('div',{style:{display:'flex',alignItems:'center',gap:4,flexWrap:'wrap',margin:'-2px 0 8px 10px'}},
               h('span',{style:{fontSize:9,fontWeight:700,color:'var(--g500)'}},'1枚ずつ:'),
@@ -19386,11 +19456,21 @@ function OrdersPage(p){
         delivery:'納品日は案件の納品予定日'};
       function pr(html){if(!openPrintWindow(html))p.toast('ポップアップを許可してください');}
       var ROW={display:'flex',alignItems:'center',gap:4,flexWrap:'wrap',margin:'-2px 0 10px 10px'};
+      /* v20.44: チェックした代理店帳票をまとめて印刷 */
+      var aSel=(agentSel[0].no===o.no)?agentSel[0].set:{},aPicked=dts.filter(function(t){return aSel[t];});
       return h(Modal,{show:true,title:'🏷 代理店帳票の出力 — '+o.no,w:460,onClose:function(){agentPick[1](null);},
-        footer:h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end'}},h('button',{className:'btn btn-ol',onClick:function(){agentPick[1](null);}},'閉じる'))},
+        footer:h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end',alignItems:'center',flexWrap:'wrap'}},
+          dts.length>1?h('button',{className:'btn btn-xs btn-ol','data-agentselall':'1',onClick:function(){
+            var ns={};if(aPicked.length<dts.length)dts.forEach(function(t){ns[t]=true;});agentSel[1]({no:o.no,set:ns});
+          }},aPicked.length<dts.length?'☑ 全部チェック':'☐ チェックを外す'):null,
+          h('button',{className:'btn btn-pr','data-agentbatch':'1',disabled:!aPicked.length,style:{fontWeight:700},
+            title:'チェックを入れた帳票を、帳票ごとに改ページして1回の印刷で出します',
+            onClick:function(){var lo=liveOrder(o)||o;pr(mergePrintHTML(aPicked.map(function(t){return agentDocAllHTML(lo,t);})));}},
+            '🖨 チェックした帳票をまとめて印刷'+(aPicked.length?'（'+aPicked.length+'）':'')),
+          h('button',{className:'btn btn-ol',onClick:function(){agentPick[1](null);}},'閉じる'))},
         h('div',{style:{padding:4}},
           h('div',{style:{fontSize:10,color:'var(--g500)',marginBottom:8,lineHeight:1.7}},
-            c0?c0.name:'',h('br'),'出したい帳票を選ぶと印刷用のウィンドウが開きます。',
+            c0?c0.name:'',h('br'),'出したい帳票を選ぶと印刷用のウィンドウが開きます。',h('br'),'左のチェックを入れた帳票は、下の「まとめて印刷」で1回の印刷にまとめて出せます。',
             h('br'),h('span',{style:{color:'#975a16'}},'※ステータス「'+stLabel(o.status)+'」の案件で出せるのは '
               +(dts.length?dts.map(function(t){return AGENT_DOC_LABELS[t];}).join('・'):'ありません')+(dts.length?' です。':'。'))),
           h('div',{style:{fontSize:10,lineHeight:1.7,marginBottom:8,padding:'6px 10px',background:'#FFF7ED',border:'1px solid #FDBA74',borderRadius:6}},
@@ -19402,11 +19482,16 @@ function OrdersPage(p){
           dts.map(function(t){
             var n=agentSplitCount(o,t),multi=n>1;
             return h('div',{key:t},
-              h('button',{className:'btn','data-agentprint':t,style:{display:'block',width:'100%',textAlign:'left',marginBottom:5,padding:'7px 10px'},
+              h('div',{style:{display:'flex',alignItems:'stretch',gap:6,marginBottom:5}},
+              h('label',{title:'チェックを入れると下の「まとめて印刷」に入ります',style:{display:'flex',alignItems:'center',padding:'0 4px',cursor:'pointer'}},
+                h('input',{type:'checkbox','data-agentsel':t,checked:!!aSel[t],style:{width:16,height:16},onChange:function(e){
+                  var cur=Object.assign({},aSel);if(e.target.checked)cur[t]=true;else delete cur[t];agentSel[1]({no:o.no,set:cur});
+                }})),
+              h('button',{className:'btn','data-agentprint':t,style:{display:'block',flex:1,textAlign:'left',padding:'7px 10px'},
                 onClick:function(){pr(agentDocAllHTML(liveOrder(o)||o,t));}},
                 h('div',{style:{fontWeight:700,fontSize:12,color:'#9A3412'}},'🏷 '+agentDocTitle(fk,t)+'（'+F.short+'）'+(multi?'（全'+n+'枚）':'')),
                 h('div',{style:{fontSize:9,color:'var(--g500)',fontWeight:400,whiteSpace:'normal',lineHeight:1.5}},
-                  multi?((t==='invoice'?'請求を ':'請求書に合わせて ')+n+' 枚に分けています。押すと全'+n+'枚をまとめて印刷します'):DESC[t])),
+                  multi?((t==='invoice'?'請求を ':'請求書に合わせて ')+n+' 枚に分けています。押すと全'+n+'枚をまとめて印刷します'):DESC[t]))),
               /* 請求書を分ける／1枚ずつ（今の帳票と同じ。設定は請求書の所の1か所で、納品書は従う） */
               (t==='invoice'||t==='delivery')?h('div',{style:ROW},
                 t==='invoice'?h('button',{className:'btn btn-xs btn-ol',style:{fontWeight:700},'data-agentsplit':'1',
