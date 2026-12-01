@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.42（商品なしの見積の送料）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.43（在庫資産は棚卸単価で計算）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -8177,6 +8177,100 @@ function buildSalesReport(fromMs,toMs,basis,orders){
   var mList=Object.keys(months).sort().map(function(k){return months[k];});
   return {rows:rows,months:mList,total:tot};
 }
+/* ===== v20.43（2026-12-01 ユーザー「在庫資産は棚卸し単価で直して」） =====
+   部材在庫一覧の「在庫資産」は従来、コードに直書きの仮の単価（UNIT_COST。全ライン同額・クラウドに保存されない）で計算し、
+   しかも数える部材の一覧に「いま選んでいるライン」の一覧（structRowsAll）を使っていたため、
+   日本製／台湾製／Sα を選び直すと金額が変わっていた。鍵類（共通プール）は gs() が全ライン合算するため各ラインで重複計上もしていた。
+   ・単価は単価マスタの棚卸単価（priceByEntry(partCodeOf(key,sub,ライン),'stock')＝buildStockValuation と同じ引き方。今日の日付で新旧を判定）
+   ・在庫（STK）を直接たどるので、選んでいるラインに関係なく同じ金額になる
+   ・鍵類（COMMON_STOCK_KEYS）は全ライン分をまとめて「鍵・錠前（全ライン共通）」に1回だけ数える
+   ・棚卸単価が無い部材は金額に入れず「単価なし」として数量だけ出す
+   stk 省略時は STK（日付指定スナップショットは当時の在庫を渡す） */
+var ASSET_COMMON_GROUP={id:'common',name:'鍵・錠前（全ライン共通）',mark:'🔑'};
+function assetLabelOf(key,sub,color,isDoor){
+  if(!isDoor&&!PART_LABELS[key]){
+    try{var cp=JSON.parse(lsGet('lec_custom_parts')||'[]').find(function(it){return it&&it.key===key;});if(cp)return '[カスタム] '+cp.label+(sub?'('+sub+')':'');}catch(e){}
+  }
+  return partLabelJP(key,sub||'',color,isDoor);
+}
+function buildAssetByLine(stk){
+  stk=stk||STK;
+  var groups=LINES.map(function(L){return {id:L.id,name:L.name,mark:L.mark,line:L,items:{}};});
+  var common={id:ASSET_COMMON_GROUP.id,name:ASSET_COMMON_GROUP.name,mark:ASSET_COMMON_GROUP.mark,line:null,items:{}};
+  function put(g,lineId,w,key,sub,color,isDoor,q){
+    q=parseInt(q)||0;if(q<=0)return;
+    var id=key+'|'+(color||'')+'|'+(sub||'');
+    var it=g.items[id];
+    if(!it){
+      var e=partCodeOf(key,sub||'',lineId||'jp2');
+      it=g.items[id]={key:key,sub:sub||'',color:color||'',isDoor:!!isDoor,label:assetLabelOf(key,sub,color,isDoor),
+        code:e?e[0]:'',unit:priceByEntry(e,'stock'),qty:0,byWh:{}};
+    }
+    it.qty+=q;it.byWh[w]=(it.byWh[w]||0)+q;
+  }
+  LINES.forEach(function(L,li){
+    WH_IDS.forEach(function(w){
+      var box=stk[L.id]&&stk[L.id][w];
+      if(!box)return;
+      Object.keys(box).forEach(function(key){
+        var v=box[key],cm=isCommonStockKey(key),g=cm?common:groups[li],lid=cm?null:L.id;
+        if(typeof v==='number'||typeof v==='string'){put(g,lid,w,key,'','',false,v);return;}
+        if(!v||typeof v!=='object')return;
+        if(key==='door'||key==='doorH'){
+          Object.keys(v).forEach(function(col){
+            var byS=v[col];if(!byS||typeof byS!=='object')return;
+            Object.keys(byS).forEach(function(s){put(g,lid,w,key,s,col,true,byS[s]);});
+          });
+          return;
+        }
+        Object.keys(v).forEach(function(sub){if(typeof v[sub]==='number')put(g,lid,w,key,sub,'',false,v[sub]);});
+      });
+    });
+  });
+  var grand=0,missQty=0,miss=[];
+  var out=groups.concat([common]).map(function(g){
+    var total=0;
+    var details=Object.keys(g.items).map(function(k){
+      var it=g.items[k];
+      it.val=it.unit>0?it.qty*it.unit:0;
+      if(it.unit>0)total+=it.val;else{missQty+=it.qty;miss.push((g.line?g.line.name+' ':'')+it.label);}
+      return it;
+    });
+    details.sort(function(a,b){
+      if(a.isDoor!==b.isDoor)return a.isDoor?1:-1;
+      return a.label<b.label?-1:a.label>b.label?1:0;
+    });
+    grand+=total;
+    return {id:g.id,name:g.name,mark:g.mark,line:g.line,total:total,details:details};
+  });
+  return {groups:out,grand:grand,missQty:missQty,miss:miss,priceReady:hasPriceMaster()};
+}
+/* 在庫資産の Excel（グループ別シート＋サマリー＋倉庫別一覧）を作る */
+function assetWorkbook(res,title){
+  var wb=XLSX.utils.book_new();
+  var sum=[['【在庫資産サマリー（棚卸単価）】 '+title],[],['区分','合計金額']];
+  res.groups.forEach(function(g){sum.push([g.name,g.total]);});
+  sum.push(['総合計',res.grand]);
+  if(res.missQty>0){sum.push([]);sum.push(['※棚卸単価が無いため金額に入っていない部材: '+res.missQty+'個']);res.miss.forEach(function(m){sum.push(['　'+m]);});}
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sum),'サマリー');
+  res.groups.forEach(function(g){
+    if(!g.details.length)return;
+    var data=[['【'+g.name+' 在庫資産（棚卸単価）】 '+title],[],['部材','商品コード','数量','棚卸単価','金額']];
+    g.details.forEach(function(d){data.push([d.label,d.code,d.qty,d.unit>0?d.unit:'単価なし',d.val]);});
+    data.push([],['合計','','','',g.total]);
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),g.name.replace(/[\\/\?\*\[\]:]/g,'').slice(0,31));
+  });
+  var hd=['区分','部材','棚卸単価'].concat(WH_IDS.map(function(w){return WH_MAP[w].s;})).concat(['合計数','金額']);
+  var mtx=[['【倉庫別の在庫資産（棚卸単価）】 '+title],[],hd];
+  res.groups.forEach(function(g){
+    g.details.forEach(function(d){
+      mtx.push([g.name,d.label,d.unit>0?d.unit:'単価なし'].concat(WH_IDS.map(function(w){return d.byWh[w]||0;})).concat([d.qty,d.val]));
+    });
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(mtx),'倉庫別');
+  return wb;
+}
+
 /* 現在庫の棚卸評価額（在庫数×棚卸単価）。STKを直接たどるので、在庫表の行定義に依存しない。
    STK[line][wh][key] は 数値 / {sub:数量} / door・doorHは {色:{サイズ:数量}} の3形。 */
 function buildStockValuation(stks){
@@ -27157,195 +27251,51 @@ function PartsPage(p){
       )
     ):null,
     /* Asset calculation modal (#7) - v14 C27: Excel出力対応 */
-    showAssetCalc[0]?h(Modal,{show:true,title:'在庫資産計算（月/年/トータル）',w:800,onClose:function(){showAssetCalc[1](false);},
+    showAssetCalc[0]?h(Modal,{show:true,title:'在庫資産（棚卸単価）',w:800,onClose:function(){showAssetCalc[1](false);},
       footer:h('div',{style:{display:'flex',gap:6}},
         h('button',{className:'btn btn-tl',onClick:function(){
           try{
-            var wb=XLSX.utils.book_new();
-            var grand=0;
-            /* v14 Codex P3対応: ライン別合計を保存して、サマリーシートで正しく表示 */
-            var lineTotals={};
-            LINES.forEach(function(lineObj2){
-              var data=[['【'+lineObj2.name+' 在庫資産】 出力日: '+td2()],[],['部材','数量','単価','金額']];
-              var lineWhs=WH_IDS.filter(function(w){return hasStock(lineObj2.id,w);});
-              var lineTotal=0;
-              structRowsAll.forEach(function(row){
-                /* v14 Codex P2対応: 鍵類は jp2 のみで集計（他ラインでは0として除外）。共通プールが重複加算されないようにする */
-                if(isCommonStockKey(row.key)&&lineObj2.id!=='jp2')return;
-                var totalQty=0;
-                lineWhs.forEach(function(w){
-                  /* gs()は鍵類で合算するため、ライン別計算には生のSTK値を使う */
-                  var stkVal;
-                  if(row.sub!==undefined){
-                    var o=STK[lineObj2.id]&&STK[lineObj2.id][w]&&STK[lineObj2.id][w][row.key];
-                    stkVal=(o&&o[row.sub])||0;
-                  }else{
-                    stkVal=(STK[lineObj2.id]&&STK[lineObj2.id][w]&&STK[lineObj2.id][w][row.key])||0;
-                  }
-                  totalQty+=stkVal;
-                });
-                var cost=row.sub!==undefined?(UNIT_COST[row.key]&&UNIT_COST[row.key][row.sub]||0):(typeof UNIT_COST[row.key]==='number'?UNIT_COST[row.key]:0);
-                var val=totalQty*cost;lineTotal+=val;
-                if(totalQty>0)data.push([row.label,totalQty,cost,val]);
-              });
-              /* v14.5 C9: 扉(door/doorH)の資産も集計（在庫表表示・日付指定版と総額を一致させる） */
-              ['door','doorH'].forEach(function(dk){
-                var dCols=(LINE_COLORS[lineObj2.id]||[]).filter(function(c){return !c.und;});
-                (LINE_SIZES[lineObj2.id]||[]).forEach(function(s){
-                  if(!isDoorSize(s))return;/* v18.48 修正６①: SSα扉も資産集計に含める */
-                  var dq=0;
-                  dCols.forEach(function(c){
-                    lineWhs.forEach(function(w){dq+=(STK[lineObj2.id]&&STK[lineObj2.id][w]&&STK[lineObj2.id][w][dk]&&STK[lineObj2.id][w][dk][c.v]&&STK[lineObj2.id][w][dk][c.v][s])||0;});
-                  });
-                  var dcost=(UNIT_COST[dk]&&UNIT_COST[dk][s])||0;
-                  var dval=dq*dcost;lineTotal+=dval;
-                  if(dq>0)data.push([(dk==='door'?'扉':'扉(ホタ)')+'('+s+')',dq,dcost,dval]);
-                });
-              });
-              data.push([],['合計','','',lineTotal]);
-              lineTotals[lineObj2.id]=lineTotal;
-              grand+=lineTotal;
-              XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),lineObj2.name);
-            });
-            var sumData=[['【在庫資産サマリー】 出力日: '+td2()],[],['製品ライン','合計金額']];
-            LINES.forEach(function(lnObj){sumData.push([lnObj.name,lineTotals[lnObj.id]||0]);});
-            sumData.push(['総合計',grand]);
-            XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sumData),'サマリー');
-            /* v14.4: 在庫表形式（パーツ×ライン×倉庫マトリクス、金額・数量併記） */
-            var mtxHeader=['部材','単価'];
-            LINES.forEach(function(lnObj){
-              var lnWhs=WH_IDS.filter(function(w){return hasStock(lnObj.id,w);});
-              lnWhs.forEach(function(w){mtxHeader.push(lnObj.name+'/'+WH_MAP[w].s+'(数)');});
-              mtxHeader.push(lnObj.name+' 計(数)');
-            });
-            mtxHeader.push('全ライン合計(数)','金額');
-            var mtxRows=[['【在庫表形式: パーツ×ライン×倉庫 (在庫資産)】 出力日: '+td2()],[],mtxHeader];
-            structRowsAll.forEach(function(row){
-              var cost=row.sub!==undefined?(UNIT_COST[row.key]&&UNIT_COST[row.key][row.sub]||0):(typeof UNIT_COST[row.key]==='number'?UNIT_COST[row.key]:0);
-              var dataRow=[row.label,cost];
-              var grandRowQty=0;
-              LINES.forEach(function(lnObj){
-                if(isCommonStockKey(row.key)&&lnObj.id!=='jp2'){
-                  var lnWhs0=WH_IDS.filter(function(w){return hasStock(lnObj.id,w);});
-                  lnWhs0.forEach(function(){dataRow.push('-');});
-                  dataRow.push('-');
-                  return;
-                }
-                var lnWhs=WH_IDS.filter(function(w){return hasStock(lnObj.id,w);});
-                var lnTotal=0;
-                lnWhs.forEach(function(w){
-                  var stkVal;
-                  if(row.sub!==undefined){var o=STK[lnObj.id]&&STK[lnObj.id][w]&&STK[lnObj.id][w][row.key];stkVal=(o&&o[row.sub])||0;}
-                  else{stkVal=(STK[lnObj.id]&&STK[lnObj.id][w]&&STK[lnObj.id][w][row.key])||0;}
-                  dataRow.push(stkVal);lnTotal+=stkVal;
-                });
-                dataRow.push(lnTotal);
-                grandRowQty+=lnTotal;
-              });
-              dataRow.push(grandRowQty,grandRowQty*cost);
-              if(grandRowQty>0)mtxRows.push(dataRow);
-            });
-            /* v14.5 C9: 扉(door/doorH)行をマトリクスにも追加（サイズ別・色は合算） */
-            ['door','doorH'].forEach(function(dk){
-              var allSizes={};
-              LINES.forEach(function(lnObj){(LINE_SIZES[lnObj.id]||[]).forEach(function(s){if(isDoorSize(s))allSizes[s]=true;/* v18.48 修正６①: SSα扉も対象 */});});
-              Object.keys(allSizes).forEach(function(s){
-                var dcost=(UNIT_COST[dk]&&UNIT_COST[dk][s])||0;
-                var dRow=[(dk==='door'?'扉':'扉(ホタ)')+'('+s+')',dcost];
-                var dGrand=0;
-                LINES.forEach(function(lnObj){
-                  var lnWhs=WH_IDS.filter(function(w){return hasStock(lnObj.id,w);});
-                  var dCols=(LINE_COLORS[lnObj.id]||[]).filter(function(c){return !c.und;});
-                  var lnTot=0;
-                  lnWhs.forEach(function(w){
-                    var q=0;
-                    dCols.forEach(function(c){q+=(STK[lnObj.id]&&STK[lnObj.id][w]&&STK[lnObj.id][w][dk]&&STK[lnObj.id][w][dk][c.v]&&STK[lnObj.id][w][dk][c.v][s])||0;});
-                    dRow.push(q);lnTot+=q;
-                  });
-                  dRow.push(lnTot);dGrand+=lnTot;
-                });
-                dRow.push(dGrand,dGrand*dcost);
-                if(dGrand>0)mtxRows.push(dRow);
-              });
-            });
-            var wsMtxA=XLSX.utils.aoa_to_sheet(mtxRows);
-            XLSX.utils.book_append_sheet(wb,wsMtxA,'在庫表形式(パーツ別)');
-            XLSX.writeFile(wb,'在庫資産_'+td2().replace(/\//g,'-')+'.xlsx');
-            p.toast('在庫資産をExcel出力しました（ライン別＋サマリー＋在庫表形式）');
+            /* v20.43: 棚卸単価で計算（buildAssetByLine・assetWorkbook） */
+            var resX=buildAssetByLine();
+            XLSX.writeFile(assetWorkbook(resX,'出力日: '+td2()),'在庫資産_'+td2().replace(/\//g,'-')+'.xlsx');
+            p.toast('在庫資産をExcel出力しました（棚卸単価・サマリー＋区分別＋倉庫別）');
           }catch(e){p.toast('Excel出力に失敗: '+e.message);}
         }},'📊 Excel出力'),
         h('button',{className:'btn btn-ol',onClick:function(){showAssetCalc[1](false);}},'閉じる'))},
       h('div',{style:{maxHeight:'65vh',overflow:'auto'}},
         (function(){
-          var grandTotal=0;
-          var lineResults=LINES.map(function(lineObj2){
-            var lineWhs=WH_IDS.filter(function(w){return hasStock(lineObj2.id,w);});
-            var lineTotal=0;
-            var details=structRowsAll.map(function(row){
-              var totalQty=0;
-              lineWhs.forEach(function(w){
-                var stk=row.sub!==undefined?gs(lineObj2.id,w,row.key,row.sub):gs(lineObj2.id,w,row.key);
-                totalQty+=stk;
-              });
-              var cost=row.sub!==undefined?(UNIT_COST[row.key]&&UNIT_COST[row.key][row.sub]||0):(typeof UNIT_COST[row.key]==='number'?UNIT_COST[row.key]:0);
-              var val=totalQty*cost;lineTotal+=val;
-              return{label:row.label,qty:totalQty,cost:cost,val:val};
-            }).filter(function(d){return d.qty>0;});
-            /* Door assets */
-            var doorDetails=[];
-            var dColors=(LINE_COLORS[lineObj2.id]||[]).filter(function(c){return !c.und;});
-            var dSizes=LINE_SIZES[lineObj2.id]||[];
-            ['door','doorH'].forEach(function(dk){
-              dColors.forEach(function(c){
-                dSizes.forEach(function(sz2){
-                  if(!isDoorSize(sz2))return;/* v18.48 修正６①: SSα扉も資産集計に含める */
-                  var totalDoor=0;
-                  lineWhs.forEach(function(w){totalDoor+=gd(lineObj2.id,w,c.v,sz2,dk);});
-                  if(totalDoor>0){
-                    var dCost=(UNIT_COST[dk]&&UNIT_COST[dk][sz2])||0;
-                    var dVal=totalDoor*dCost;lineTotal+=dVal;
-                    doorDetails.push({label:(dk==='doorH'?'扉ホタ':'扉')+' '+c.l+' '+sz2,qty:totalDoor,cost:dCost,val:dVal});
-                  }
-                });
-              });
-            });
-            grandTotal+=lineTotal;
-            return{line:lineObj2,total:lineTotal,details:details.concat(doorDetails)};
-          });
-          /* Group subtotals: ECO(jp01+jp2), 台湾(tw), 新台湾(sa) */
-          var ecoTotal=lineResults.filter(function(lr){return lr.line.id==='jp01'||lr.line.id==='jp2';}).reduce(function(s,lr){return s+lr.total;},0);
-          var twTotal=lineResults.filter(function(lr){return lr.line.id==='tw';}).reduce(function(s,lr){return s+lr.total;},0);
-          var saTotal=lineResults.filter(function(lr){return lr.line.id==='sa';}).reduce(function(s,lr){return s+lr.total;},0);
-          return h('div',null,
-            h('div',{style:{padding:10,background:'var(--gnp)',borderRadius:8,marginBottom:12,textAlign:'center'}},
-              h('div',{style:{fontSize:10,color:'var(--gn)'}},'在庫資産合計（全ライン）'),
-              h('div',{style:{fontSize:24,fontWeight:900,color:'var(--gn)'}},'¥'+fm(grandTotal))
+          /* v20.43: 棚卸単価で計算。選んでいるラインに関係なく同じ金額（buildAssetByLine） */
+          var res=buildAssetByLine();
+          var gt=function(id){var g=res.groups.find(function(x){return x.id===id;});return g?g.total:0;};
+          var boxes=[['ECO（日本製）合計',gt('jp01')+gt('jp2'),'#EFF6FF','#1E40AF'],['台湾製 合計',gt('tw'),'#FFF7ED','#C2410C'],
+            ['Sα（新台湾製）合計',gt('sa'),'#F5F3FF','#6D28D9'],['鍵・錠前（共通）合計',gt('common'),'#F0FDF4','#166534']];
+          return h('div',{'data-assetcalc':'1'},
+            !res.priceReady?h('div',{style:{padding:8,background:'#FEF2F2',color:'#B91C1C',borderRadius:6,marginBottom:8,fontSize:11,fontWeight:700}},'単価マスタが読み込まれていないため金額を出せません（クラウド接続後に開き直してください）'):null,
+            h('div',{style:{padding:10,background:'var(--gnp)',borderRadius:8,marginBottom:8,textAlign:'center'}},
+              h('div',{style:{fontSize:10,color:'var(--gn)'}},'在庫資産合計（全ライン・棚卸単価）'),
+              h('div',{'data-assetgrand':String(res.grand),style:{fontSize:24,fontWeight:900,color:'var(--gn)'}},'¥'+fm(res.grand))
             ),
-            h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8,marginBottom:12}},
-              h('div',{style:{padding:8,background:'#EFF6FF',borderRadius:6,textAlign:'center'}},
-                h('div',{style:{fontSize:9,color:'#1E40AF'}},'ECO（日本製）合計'),
-                h('div',{style:{fontSize:16,fontWeight:900,color:'#1E40AF'}},'¥'+fm(ecoTotal))
-              ),
-              h('div',{style:{padding:8,background:'#FFF7ED',borderRadius:6,textAlign:'center'}},
-                h('div',{style:{fontSize:9,color:'#C2410C'}},'台湾製 合計'),
-                h('div',{style:{fontSize:16,fontWeight:900,color:'#C2410C'}},'¥'+fm(twTotal))
-              ),
-              h('div',{style:{padding:8,background:'#F5F3FF',borderRadius:6,textAlign:'center'}},
-                h('div',{style:{fontSize:9,color:'#6D28D9'}},'新台湾（Sα）合計'),
-                h('div',{style:{fontSize:16,fontWeight:900,color:'#6D28D9'}},'¥'+fm(saTotal))
-              )
+            h('div',{style:{fontSize:10,color:'var(--g500)',marginBottom:8}},'単価は単価マスタの棚卸単価です。部材在庫一覧で選んでいるライン（日本製・台湾製など）に関係なく、全ラインの在庫で計算します。'+(SPRING?'（春先の在庫）':'（通常の在庫。春先の在庫は含みません）')),
+            res.missQty>0?h('div',{'data-assetmiss':String(res.missQty),style:{padding:8,background:'#FFFBEB',color:'#92400E',borderRadius:6,marginBottom:8,fontSize:10}},
+              '棚卸単価が無いため金額に入っていない部材: '+fm(res.missQty)+'個（'+res.miss.slice(0,8).join('・')+(res.miss.length>8?' ほか'+(res.miss.length-8)+'件':'')+'）'):null,
+            h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:8,marginBottom:12}},
+              boxes.map(function(b){return h('div',{key:b[0],style:{padding:8,background:b[2],borderRadius:6,textAlign:'center'}},
+                h('div',{style:{fontSize:9,color:b[3]}},b[0]),
+                h('div',{style:{fontSize:16,fontWeight:900,color:b[3]}},'¥'+fm(b[1])));})
             ),
-            lineResults.map(function(lr){
-              if(!lr.details.length)return null;
-              return h('div',{key:lr.line.id,style:{marginBottom:12}},
+            res.groups.map(function(g){
+              if(!g.details.length)return null;
+              return h('div',{key:g.id,'data-assetgroup':g.id,'data-assettotal':String(g.total),style:{marginBottom:12}},
                 h('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:4,borderBottom:'2px solid var(--g200)',paddingBottom:2}},
-                  h('b',{style:{fontSize:11}},lr.line.mark+' '+lr.line.name),
-                  h('span',{style:{fontSize:12,fontWeight:900,color:'var(--nv)'}},'¥'+fm(lr.total))
+                  h('b',{style:{fontSize:11}},g.mark+' '+g.name),
+                  h('span',{style:{fontSize:12,fontWeight:900,color:'var(--nv)'}},'¥'+fm(g.total))
                 ),
                 h('table',{className:'tbl'},
-                  h('thead',null,h('tr',null,h('th',null,'部材'),h('th',{style:{textAlign:'right'}},'数量'),h('th',{style:{textAlign:'right'}},'単価'),h('th',{style:{textAlign:'right'}},'金額'))),
-                  h('tbody',null,lr.details.map(function(d,i){
-                    return h('tr',{key:i},h('td',null,d.label),h('td',{style:{textAlign:'right'}},fm(d.qty)),h('td',{style:{textAlign:'right'}},'¥'+fm(d.cost)),h('td',{style:{textAlign:'right',fontWeight:700}},'¥'+fm(d.val)));
+                  h('thead',null,h('tr',null,h('th',null,'部材'),h('th',{style:{textAlign:'right'}},'数量'),h('th',{style:{textAlign:'right'}},'棚卸単価'),h('th',{style:{textAlign:'right'}},'金額'))),
+                  h('tbody',null,g.details.map(function(d,i){
+                    return h('tr',{key:i},h('td',null,d.label),h('td',{style:{textAlign:'right'}},fm(d.qty)),
+                      h('td',{style:{textAlign:'right',color:d.unit>0?undefined:'#B45309'}},d.unit>0?'¥'+fm(d.unit):'単価なし'),
+                      h('td',{style:{textAlign:'right',fontWeight:700}},d.unit>0?'¥'+fm(d.val):'—'));
                   }))
                 )
               );
@@ -27798,46 +27748,10 @@ function PartsPage(p){
               XLSX.writeFile(wb,'在庫表スナップショット_'+sf.date+'.xlsx');
               p.toast('在庫表スナップショット出力完了: '+sf.date+'時点 ('+reverseLogs.length+'件遡及)');
             }else if(sf.type==='asset'){
-              /* 在庫資産スナップショット */
-              var grand=0;
-              var sumData=[['【在庫資産スナップショット】 基準日: '+sf.date],[],['製品ライン','合計金額']];
-              LINES.forEach(function(lnObj){
-                var lWhs=WH_IDS.filter(function(w){return hasStock(lnObj.id,w);});
-                var data=[['【'+lnObj.name+' 在庫資産】 基準日: '+sf.date],[],['部材','数量','単価','金額']];
-                var lineTotal=0;
-                structRowsAll.forEach(function(row){
-                  if(isCommonStockKey(row.key)&&lnObj.id!=='jp2')return;
-                  var tq=0;lWhs.forEach(function(w){tq+=row.sub!==undefined?hgs(lnObj.id,w,row.key,row.sub):hgs(lnObj.id,w,row.key);});
-                  var cost=row.sub!==undefined?(UNIT_COST[row.key]&&UNIT_COST[row.key][row.sub]||0):(typeof UNIT_COST[row.key]==='number'?UNIT_COST[row.key]:0);
-                  var val=tq*cost;lineTotal+=val;
-                  if(tq>0)data.push([row.label,tq,cost,val]);
-                });
-                /* v14.2 Codex P3対応: カスタム部材は structRowsAll に既にマージ済みのため再追加しない */
-                /* 扉資産 */
-                var dColors=(LINE_COLORS[lnObj.id]||[]).filter(function(c){return !c.und;});
-                var dSizes=sizesInDispOrder(LINE_SIZES[lnObj.id]||[]);/* v18.77 修正19②: 扉も S・M・L・XL・SS・3S 順へ */
-                ['door','doorH'].forEach(function(dk){
-                  dColors.forEach(function(c){
-                    dSizes.forEach(function(sz3){
-                      if(!isDoorSize(sz3))return;/* v18.48 修正６①: SSα扉も集計に含める */
-                      var tq=0;lWhs.forEach(function(w){tq+=hgd(lnObj.id,w,c.v,sz3,dk);});
-                      if(tq>0){
-                        var cost=(UNIT_COST[dk]&&UNIT_COST[dk][sz3])||0;
-                        var val=tq*cost;lineTotal+=val;
-                        data.push([(dk==='doorH'?'扉ホタ':'扉')+' '+c.l+' '+sz3,tq,cost,val]);
-                      }
-                    });
-                  });
-                });
-                data.push([],['合計','','',lineTotal]);
-                XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),lnObj.name);
-                sumData.push([lnObj.name,lineTotal]);
-                grand+=lineTotal;
-              });
-              sumData.push(['総合計',grand]);
-              XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sumData),'サマリー');
-              XLSX.writeFile(wb,'在庫資産スナップショット_'+sf.date+'.xlsx');
-              p.toast('在庫資産スナップショット出力完了: '+sf.date+'時点 (¥'+fm(grand)+')');
+              /* 在庫資産スナップショット（v20.43: 棚卸単価・当時の在庫を直接たどる） */
+              var resS=buildAssetByLine(historicalSTK);
+              XLSX.writeFile(assetWorkbook(resS,'基準日: '+sf.date),'在庫資産スナップショット_'+sf.date+'.xlsx');
+              p.toast('在庫資産スナップショット出力完了: '+sf.date+'時点 (¥'+fm(resS.grand)+')');
             }
             showSnapshotExcel[1](false);
           }catch(ex){p.toast('Excel出力に失敗: '+ex.message);}
