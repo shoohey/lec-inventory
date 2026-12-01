@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.44（請求書送付はステータス欄・帳票をまとめて印刷）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.45（請求書送付のチェックは出荷完了の案件だけ）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -11690,8 +11690,8 @@ var HELP_QA=[
     steps:['見積のときに送付方法を「チャーター」にしておく','「案件管理」の「📄帳票」で「チャーター発注書」を選ぶ','積込場所などを確かめて印刷する'],
     tip:'積込場所の住所・電話番号は一度入れると次回から自動で入ります。',rel:['docs-print']},
   /* ----- 出荷・入金 ----- */
-  {id:'ship-invsent',cat:'ship',tab:'orders',ver:'v20.44',q:'請求書を送ったことを記録したい',kw:['請求書','送付','発送','送った','郵送','請求書送付'],
-    steps:['「案件管理」で出荷完了（または納品完了）の案件を探す','ステータス欄の「請求書送付」にチェックを入れる（出荷完了にすると出ます）','送付日は今日が入ります。別の日に送ったときはカレンダーで直す','「✅ 納品完了」タブの「請求書送付」列で、送付日（未送付）を一覧で見られます'],
+  {id:'ship-invsent',cat:'ship',tab:'orders',ver:'v20.45',q:'請求書を送ったことを記録したい',kw:['請求書','送付','発送','送った','郵送','請求書送付'],
+    steps:['「案件管理」で出荷完了の案件を探す','ステータス欄の「請求書送付」にチェックを入れる（出荷完了にすると出ます。納品完了になるとチェックは出ません）','送付日は今日が入ります。別の日に送ったときはカレンダーで直す','「✅ 納品完了」タブの「請求書送付」列で、送付日（未送付）を一覧で見られます'],
     tip:'請求書を分けている案件は、紙ごとにチェックします。チェックを外すと送付日も消えます。',rel:['ship-paid']},
   {id:'ship-paid',cat:'ship',tab:'orders',ver:'v19.57',q:'入金があったので記録したい',kw:['入金','入金確認','支払','振込','入金済'],
     steps:['「案件管理」で案件を探す（納品完了の案件は「✅ 納品完了」タブ）','入金の欄の「入金確認」にチェックを入れる','請求書を分けている案件は、紙ごとにチェックする'],
@@ -17576,7 +17576,9 @@ function OrdersPage(p){
      従来（v19.93）は納品完了タブの「請求書送付」列にチェックがあった。チェックはステータス欄へ移し、
      ステータスが出荷完了・納品完了の案件に出す（納品完了タブの列は記録の表示だけ）。中身（送付日・紙ごと）は v19.93 のまま。 */
   function invSentBox(o){
-    if(!o||isLostOrder(o)||(o.status!=='出荷完了'&&o.status!=='納品完了'))return null;
+    /* v20.45（2026-12-01 ユーザー「納品完了タブの請求書送付チェックは不要（別タブのチェックとわからなくなる）。入力内容は表示したい」）:
+       チェックは出荷完了の案件だけ。納品完了の案件は納品完了タブの「請求書送付」列に送付日・記録者を表示するだけ */
+    if(!o||isLostOrder(o)||o.status!=='出荷完了')return null;
     return h('div',{'data-invsentbox':o.no,style:{marginTop:3,padding:'2px 5px',border:'1px solid '+(invSentCount(o)>=invSplitCount(o)?'#BFDBFE':'#FDE68A'),background:invSentCount(o)>=invSplitCount(o)?'#EFF6FF':'#FFFBEB',borderRadius:4,minWidth:120}},(function(){
       var nInv=invSplitCount(o),sm=invSentOf(o);
       function chk(i,text){
