@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.40（QT-2026-409 だけ本体の商品コードを MYPL-E-L 表記に）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.41（発注書の入庫状況は通常・春先の両方の入庫を合わせて表示）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -316,7 +316,7 @@ function sharedSigKNow(){try{var p=sharedPartOf(buildCloudDoc()),m={};Object.key
 function sharedPartOf(full){return docOmit(full,CLOUD_SPLIT_KEYS.concat(['_ts']));}
 function sharedSigNow(){try{return JSON.stringify(sharedPartOf(buildCloudDoc()));}catch(e){return '';}}
 /* もう一方（通常の画面なら春先、春先の画面なら通常）の案件・在庫。売上集計の「合算」用で、読むだけ */
-var OTHER_SIDE={orders:[],stk:null,loaded:false};
+var OTHER_SIDE={orders:[],stk:null,incoming:[],loaded:false};
 /* 春先の年度の一覧（通常の行で共有）と、締め（通常の在庫へ戻した記録） */
 function springCfgNorm(o){o=o||{};return {years:Array.isArray(o.years)?o.years.slice():[],merges:o.merges||{}};}
 var SPRING_CFG=springCfgNorm();
@@ -549,7 +549,7 @@ function cloudLoad(cb){
       /* v19.43 春先: 通常の行からは共通の項目だけ、案件・在庫は春先の行から */
       if(d0){
         applyCloudDoc(docOmit(d0,CLOUD_SPLIT_KEYS),{replace:true});
-        OTHER_SIDE={orders:normOrders(d0.orders||[]),stk:(d0.stkSnapshot===STK_SNAPSHOT_DATE?d0.stk:null)||null,loaded:true};
+        OTHER_SIDE={orders:normOrders(d0.orders||[]),stk:(d0.stkSnapshot===STK_SNAPSHOT_DATE?d0.stk:null)||null,incoming:poIncOtherOf(d0),loaded:true};
       }
       _sharedSig=sharedSigNow();_sharedBaseK=sharedSigKNow();
       if(SPRING_CFG.years.indexOf(SPRING_FY)<0){SPRING_CFG.years.push(SPRING_FY);SPRING_CFG.years.sort();}/* 初めての年度 → 次の保存で通常の行へ */
@@ -566,6 +566,29 @@ function cloudLoad(cb){
   }catch(e){console.warn('[Cloud] load例外',e);CLOUD_READY=false;if(cb)cb(false);}
 }
 
+/* ===== v20.41（2026-12-01 ユーザー「発注書は通常と春先で共通だが入庫は別。どちらかで入庫処理されたら両方で入庫済のように表示を」） =====
+   発注書の一覧（YK_PO_LIST・GP_PO_LIST）は共通だが、入庫予定（INCOMING）は通常の行と春先の行で別々。
+   従来、発注書の入庫状況（回答欄・入庫予定欄・未納・入荷状況）は開いている側の INCOMING だけで数えていたため、
+   通常で入庫処理した発注書が春先の画面では未入庫（未納）のまま残っていた（逆も同じ）。
+   ・OTHER_SIDE.incoming＝もう一方の側の入庫予定のうち発注書に紐づくもの（読むだけ。_other＝通常／春先の印）。
+   ・poIncOf(no)＝その発注書の入庫予定（取消を除く）を両方の側から集める。入庫状況の表示・未納・回答取込の入庫済の差し引きに使う。
+   ・在庫・入庫予定一覧・入庫処理は今までどおり各側の INCOMING だけ（相手側の入庫予定を書き換えることはない）。 */
+function poIncOtherOf(doc){
+  var tag=SPRING?'通常':'春先';
+  return ((doc&&Array.isArray(doc.incoming))?doc.incoming:[]).filter(function(x){return x&&x.poNo;}).map(function(x){return Object.assign({},x,{_other:tag});});
+}
+function poIncOf(no){
+  var own=(INCOMING||[]).filter(function(x){return x&&x.poNo===no&&x.status!=='取消';});
+  var oth=((OTHER_SIDE&&OTHER_SIDE.incoming)||[]).filter(function(x){return x&&x.poNo===no&&x.status!=='取消';});
+  return own.concat(oth);
+}
+/* 一覧の欄に添える「春先で入庫」などの注記（もう一方の側に入庫済・入庫予定があるとき） */
+function poIncOtherNote(inc){
+  var o=(inc||[]).filter(function(x){return x._other;});
+  if(!o.length)return '';
+  var tag=o[0]._other,d=o.some(function(x){return x.status==='入庫済';});
+  return tag+(d?'で入庫':'で登録');
+}
 /* v19.43: 通常の画面で、春先の案件・在庫を読む（売上集計の合算用。読むだけ）。全年度の案件をまとめ、在庫は一番新しい年度 */
 function loadOtherSide(cb){
   if(SPRING||!supaClient||!SPRING_CFG.years.length){if(cb)cb();return;}
@@ -573,13 +596,13 @@ function loadOtherSide(cb){
   try{
     supaClient.from(CLOUD_TABLE).select('id,doc').in('id',ids).then(function(res){
       if(res.error||!res.data){if(cb)cb();return;}
-      var orders=[],stk=null,last=0;
+      var orders=[],stk=null,last=0,incs=[];
       res.data.forEach(function(r){
-        var d=r.doc||{};orders=orders.concat(normOrders(d.orders||[]));
+        var d=r.doc||{};orders=orders.concat(normOrders(d.orders||[]));incs=incs.concat(poIncOtherOf(d));
         var y=parseInt(String(r.id).slice(6),10)||0;
         if(y>=last&&d.stkSnapshot===STK_SNAPSHOT_DATE){last=y;stk=d.stk||null;}
       });
-      OTHER_SIDE={orders:orders,stk:stk,loaded:true};
+      OTHER_SIDE={orders:orders,stk:stk,incoming:incs,loaded:true};
       if(cb)cb();
     },function(){if(cb)cb();});
   }catch(e){if(cb)cb();}
@@ -1079,7 +1102,7 @@ function springMergeToNormal(by,cb){
           EDIT_LOG.push(Object.assign({by:by,timestamp:ts,oldVal:r.oldV,newVal:r.newV,label:'通常の在庫へ統合（春先の締め）',editor:'春先の締め'},springLeafLog(l.path)));
         });
         SPRING_CFG=sc;
-        OTHER_SIDE={orders:normOrders(nd.orders||[]),stk:nd.stk,loaded:true};
+        OTHER_SIDE={orders:normOrders(nd.orders||[]),stk:nd.stk,incoming:poIncOtherOf(nd),loaded:true};
         _sharedSig=sharedSigNow();_sharedBaseK=sharedSigKNow();
         saveAll();cloudSave(by,true);
         cb(true,{items:applied.length,qty:total});
@@ -12298,7 +12321,7 @@ function App(){
               .on('postgres_changes',{event:'*',schema:'public',table:CLOUD_TABLE,filter:'id=eq.'+CLOUD_STATE_ID},function(payload){
                 var row=payload.new||payload.record;
                 if(!row||!row.doc)return;
-                OTHER_SIDE={orders:normOrders(row.doc.orders||[]),stk:(row.doc.stkSnapshot===STK_SNAPSHOT_DATE?row.doc.stk:null)||null,loaded:true};
+                OTHER_SIDE={orders:normOrders(row.doc.orders||[]),stk:(row.doc.stkSnapshot===STK_SNAPSHOT_DATE?row.doc.stk:null)||null,incoming:poIncOtherOf(row.doc),loaded:true};
                 if(_cloudSelfWrite)return;
                 applyCloudDoc(docOmit(row.doc,CLOUD_SPLIT_KEYS),{replace:false});
                 _sharedSig=sharedSigNow();_sharedBaseK=sharedSigKNow();
@@ -20861,7 +20884,7 @@ function ykPOAtLabel(iso){var d=new Date(iso);if(isNaN(d))return '';return d.get
    行の対応は Excel の行番号（追加品目は 178 行目から＝ykPOBuildXlsx と同じ並び）。 */
 function ykPOStatusOf(r){
   var s=(r&&r.st)||{},lines=ykPOLines(s.qty,s.edit,s.extra),xi=0;
-  var inc=INCOMING.filter(function(x){return x&&x.poNo===r.no&&x.status!=='取消';});
+  var inc=poIncOf(r.no);/* v20.41: 通常・春先の両方 */
   var rows=lines.map(function(l){
     var er=l.extra?(178+(xi++)):l.row;
     var o={row:er,code:l.code||'',label:l.label,qty:l.qty,price:l.price==null?null:+l.price,done:0,plan:0,und:0,dates:{},ent:[]};
@@ -21029,11 +21052,11 @@ function YkPOListPanel(p){
     return [r.no,r.st&&r.st.subject,r.st&&r.st.dest,r.st&&r.st.staff,r.st&&r.st.memo,r.by].join(' ').normalize('NFKC').toLowerCase().indexOf(kw)>=0;
   }).sort(function(a,b){return String(b.created||b.at).localeCompare(String(a.created||a.at))||String(b.no).localeCompare(String(a.no));});
   function replyOf(no){
-    var inc=INCOMING.filter(function(x){return x.poNo===no&&x.status!=='取消';});
+    var inc=poIncOf(no);/* v20.41: 通常・春先の両方 */
     if(!inc.length)return null;
     /* v19.91 依頼⑥: 入庫済の日付（入庫処理した日。v19.91 より前のものは入庫予定日） */
     var dd={};inc.forEach(function(x){if(x.status==='入庫済'){var d=ykIncDoneDate(x);if(d)dd[d]=1;}});
-    return {n:inc.length,done:inc.filter(function(x){return x.status==='入庫済';}).length,doneDates:Object.keys(dd).sort(),und:inc.some(function(x){return !x.expectedDate&&x.status!=='入庫済';})};
+    return {n:inc.length,done:inc.filter(function(x){return x.status==='入庫済';}).length,doneDates:Object.keys(dd).sort(),und:inc.some(function(x){return !x.expectedDate&&x.status!=='入庫済';}),other:poIncOtherNote(inc)};
   }
   function stOf(r){return Object.assign({},r.st,{no:r.no});}
   function pdf(r){
@@ -21094,7 +21117,7 @@ function YkPOListPanel(p){
             /* v19.70: 社内備考（Excel・PDF には載せない社内用のメモ）も一覧で見る */
             h('td',{'data-ykpomemo':r.no,style:{fontSize:10,maxWidth:220,whiteSpace:'pre-wrap',wordBreak:'break-all',color:'#7C2D12'}},s.memo||''),
             h('td',{style:{fontSize:9,color:'var(--g500)',whiteSpace:'nowrap'}},ykPOAtLabel(r.at),h('br'),String(r.by||'').split('/').pop()),
-            h('td',{'data-ykporeply':r.no,style:{fontSize:9,whiteSpace:'nowrap'}},rp?h('span',{style:{color:'var(--gn)',fontWeight:700}},'取込済',rp.done?h('div',{style:{fontWeight:600}},'入庫済 '+(rp.doneDates.length?rp.doneDates.map(ykMD).join('、'):rp.done+'件')):null,rp.und?h('span',{style:{color:'#B45309'}},' 未定あり'):null):h('span',{style:{color:'var(--g400)'}},'—')),
+            h('td',{'data-ykporeply':r.no,style:{fontSize:9,whiteSpace:'nowrap'}},rp?h('span',{style:{color:'var(--gn)',fontWeight:700}},'取込済',rp.done?h('div',{style:{fontWeight:600}},'入庫済 '+(rp.doneDates.length?rp.doneDates.map(ykMD).join('、'):rp.done+'件')):null,rp.und?h('span',{style:{color:'#B45309'}},' 未定あり'):null,rp.other?h('div',{'data-ykpoother':r.no,style:{fontSize:9,color:'#BE185D',fontWeight:600}},'（'+rp.other+'）'):null):h('span',{style:{color:'var(--g400)'}},'—')),
             /* v19.72 依頼①: 未納の数。押すとこの発注書の入荷状況 */
             (function(){var t=ykPOStatusOf(r).total;return h('td',{style:{whiteSpace:'nowrap',textAlign:'right'}},h('a',{href:'#','data-ykpoleftof':r.no,title:'この発注書の入荷状況を見る',style:{fontSize:11,fontWeight:700,color:t.left?'#DC2626':'var(--gn)'},onClick:function(e){e.preventDefault();stSel[1](r.no);view[1]('status');}},t.left?fm(t.left):'✓ 完納'));})(),
             h('td',{style:{whiteSpace:'nowrap'}},
@@ -22620,7 +22643,7 @@ function gpIncCat(cat){return cat==='key'||cat==='other';}
 /* 鍵などの発注書の入荷状況（ykPOStatusOf と同じ形。行＝発注書の明細の id） */
 function gpPOStatusOf(r){
   var s=(r&&r.st)||{};
-  var inc=INCOMING.filter(function(x){return x&&x.poNo===r.no&&x.status!=='取消';});
+  var inc=poIncOf(r.no);/* v20.41: 通常・春先の両方 */
   var rows=gpPOLines(s).filter(function(l){return gpPONum(l.qty)!=null&&!gpNoStockLine(l);}).map(function(l){
     var q=gpPONum(l.qty)||0,pr=gpPONum(l.price);
     var o={row:l.id,code:'',label:String(l.name||'').split('\n')[0]||((l.item&&l.item.l)||''),unit:l.unit||'',item:l.item||null,qty:q,price:pr,done:0,plan:0,und:0,dates:{},ent:[]};
@@ -22640,11 +22663,11 @@ function gpPOStatusOf(r){
 }
 /* 一覧の「入庫予定」欄（八木熊の「回答」欄と同じ） */
 function gpIncReplyOf(no){
-  var inc=INCOMING.filter(function(x){return x.poNo===no&&x.status!=='取消';});
+  var inc=poIncOf(no);/* v20.41: 通常・春先の両方 */
   if(!inc.length)return null;
   var dd={};inc.forEach(function(x){if(x.status==='入庫済'){var d=ykIncDoneDate(x);if(d)dd[d]=1;}});
   var pd={};inc.forEach(function(x){if(x.status!=='入庫済'&&x.expectedDate)pd[x.expectedDate]=1;});/* v20.27: まだ入っていない入庫予定日 */
-  return {n:inc.length,done:inc.filter(function(x){return x.status==='入庫済';}).length,doneDates:Object.keys(dd).sort(),planDates:Object.keys(pd).sort(),und:inc.some(function(x){return !x.expectedDate&&x.status!=='入庫済';})};
+  return {n:inc.length,done:inc.filter(function(x){return x.status==='入庫済';}).length,doneDates:Object.keys(dd).sort(),planDates:Object.keys(pd).sort(),und:inc.some(function(x){return !x.expectedDate&&x.status!=='入庫済';}),other:poIncOtherNote(inc)};
 }
 function gpIncViewTabs(view,stSel){
   return h('div',{style:{display:'flex',gap:4,marginBottom:6}},
@@ -23244,7 +23267,8 @@ function GpPOListPanel(p){
       cells.push(h('td',{key:'ir','data-gpincreply':r.no,style:{fontSize:9,whiteSpace:'nowrap'}},ri?h('span',{style:{color:'var(--gn)',fontWeight:700}},
         ri.planDates.length?h('div',{'data-gpincplan':r.no,style:{fontSize:11,color:'var(--nv)'}},'予定 '+ri.planDates.map(ykMD).join('、')):null,
         ri.done?h('div',{style:{fontWeight:600}},'入庫済 '+ri.doneDates.map(ykMD).join('、')):null,
-        ri.und?h('div',{style:{color:'#B45309'}},'日付未定あり'):null):h('span',{style:{color:'var(--g400)'}},'—')));
+        ri.und?h('div',{style:{color:'#B45309'}},'日付未定あり'):null,
+        ri.other?h('div',{'data-gpincother':r.no,style:{fontSize:9,color:'#BE185D',fontWeight:600}},'（'+ri.other+'）'):null):h('span',{style:{color:'var(--g400)'}},'—')));
       cells.push(h('td',{key:'lf',style:{whiteSpace:'nowrap',textAlign:'right'}},h('a',{href:'#','data-gpleftof':r.no,title:'この発注書の入荷状況を見る',style:{fontSize:11,fontWeight:700,color:tt.left?'#DC2626':'var(--gn)'},onClick:function(e){e.preventDefault();stSel[1](r.no);view[1]('status');}},tt.left?fm(tt.left):'✓ 完納')));
     }else if(useInc){cells.push(h('td',{key:'ir'},''));cells.push(h('td',{key:'lf'},''));}
     cells.push(h('td',{key:'b',style:{whiteSpace:'nowrap'}},
@@ -23746,8 +23770,8 @@ function ykReplyParse(wb){
 /* v19.72 依頼②: 入庫済の数（発注書の行ごと・入庫日ごと）。{行番号:{日付:数}} */
 function ykReplyReceived(poNo){
   var rc={};
-  INCOMING.forEach(function(inc){
-    if(inc.poNo!==poNo||inc.status!=='入庫済')return;
+  poIncOf(poNo).forEach(function(inc){/* v20.41: もう一方の側で入庫済の分も差し引く */
+    if(inc.status!=='入庫済')return;
     (inc.items||[]).forEach(function(it){
       if(!it.poMain||it.poRow==null)return;
       var m=rc[it.poRow]||(rc[it.poRow]={}),d=inc.expectedDate||'';
@@ -23808,6 +23832,8 @@ function YkReplyModal(p){
   function setSlot(i,k,patch){var sl=(rep.rows[i].slots||[]).slice();while(sl.length<=k)sl.push({d:'',n:null,bad:''});sl[k]=Object.assign({},sl[k],patch,{bad:''});setRow(i,{slots:sl,answered:true});}
   var again=INCOMING.some(function(x){return x.poNo===rep.poNo&&x.status!=='取消';});
   var done=INCOMING.filter(function(x){return x.poNo===rep.poNo&&x.status==='入庫済';}).length;
+  /* v20.41: もう一方の側（通常／春先）にまだ入っていない入庫予定があれば、二重に登録しないよう知らせる */
+  var othPlan=((OTHER_SIDE&&OTHER_SIDE.incoming)||[]).filter(function(x){return x.poNo===rep.poNo&&x.status!=='取消'&&x.status!=='入庫済';});
   var recv=ykReplyReceived(rep.poNo);/* v19.72 依頼②: 行ごとの入庫済の数を確認画面に出す */
   function recvOf(row){var m=recv[row]||{};return Object.keys(m).reduce(function(s,d){return s+(m[d]||0);},0);}
   var errN=rep.rows.filter(function(r){return !r.skip&&(!r.items||!r.items.length);}).length;
@@ -23842,6 +23868,8 @@ function YkReplyModal(p){
       ),
       again?h('div',{style:{fontSize:10,padding:'4px 8px',background:'#FFF7ED',border:'1px solid #FED7AA',borderRadius:4,marginBottom:6,color:'#9A3412'}},
         '同じ発注（発注日＋件名）を前に取り込んでいます。登録すると前回の入庫予定を今回の回答で置き換えます'+(done?'（入庫済の '+done+' 件はそのまま残し、その分を差し引きます）':'')+'。'):null,
+      othPlan.length?h('div',{'data-ykreplyother':'1',style:{fontSize:10,padding:'4px 8px',background:'#FDF2F8',border:'1px solid #F9A8D4',borderRadius:4,marginBottom:6,color:'#9D174D',fontWeight:600}},
+        'この発注書は'+othPlan[0]._other+'の画面に入庫予定が '+othPlan.length+' 件あります。ここでも登録すると入庫予定が二重になります。入庫予定はどちらか一方の画面で登録してください（入庫済の数は両方の画面のものを差し引きます）。'):null,
       h('div',{style:{fontSize:9,color:'var(--g500)',marginBottom:4}},'回答の日付・数量はここで直せます。回答欄（①②③…）の数量の合計が発注数より少ない分は「入庫日未定」で登録します。日付が「未定」などの文字のときも未定です。',
         h('button',{className:'btn btn-xs btn-ol','data-ykaddslot':'1',style:{marginLeft:8,fontSize:9,padding:'0 6px'},onClick:function(){st[1](Object.assign({},rep,{nSlot:nSlot+1}));}},'＋ 入庫日の欄を追加（'+slotNo(nSlot)+'）')),
       h('div',{className:'scy',style:{maxHeight:'55vh',overflow:'auto'}},h('table',{className:'tbl',style:{fontSize:10}},
