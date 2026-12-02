@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.46（札幌の請求照合: レールはグレーのコードで照合）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.47（代理店帳票: 空白行なし・押印欄削除・担当者）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -10668,9 +10668,17 @@ function agentDocAllHTML(order,docType,ad){
   return x.replace('</body>',bodies.join('')+'</body>');
 }
 var AGENT_PREPAY_MSG='前払いの案件です。ステータス欄の「入金確認」にチェックが入るまで出荷できません';
-var AGENT_H_KEYS=['toName','toPostal','toAddress','toPhone','toFax','subject','date','slip','payTerms','payDue','validity','dterm','delivery','notes'];
+var AGENT_H_KEYS=['toName','toPostal','toAddress','toPhone','toFax','subject','date','slip','payTerms','payDue','validity','dterm','delivery','notes','staff'];
 var AGENT_H_LABELS={toName:'宛名（御中の前）',toPostal:'〒',toAddress:'住所',toPhone:'電話',toFax:'FAX',subject:'件名',date:'日付',slip:'番号',
-  payTerms:'支払条件',payDue:'支払期日',validity:'見積有効期限',dterm:'納期',delivery:'納品日',notes:'備考'};
+  payTerms:'支払条件',payDue:'支払期日',validity:'見積有効期限',dterm:'納期',delivery:'納品日',notes:'備考',staff:'担当者'};
+/* v20.47（2026-12-02 ユーザー「会社情報のFAX番号の下に担当者の氏名。担当者名はエンド納品先情報に入力している弊社担当名を既設定で手修正もできるように」）:
+   既定＝エンド納品先の弊社担当（顧客編集の endUsers[].salesPerson）。未設定なら案件の担当者（LEC担当者→顧客の弊社営業担当）、
+   それも無ければ様式の担当（日本ロッカー販売の「天野」）。手修正は AGENT_H_KEYS の staff（見積書で直すと請求書・納品書・物品受領書にも反映）。 */
+function agentStaffAuto(order,cust,fmt){
+  var s=endUserStaffOf(order,cust)||orderSalesPersonRaw(order,cust)||'';
+  if(s&&typeof resolveSalesPerson==='function')s=resolveSalesPerson(s)||s;
+  return s||((AGENT_FMTS[fmt]||{}).staff)||'';
+}
 function agentDocKeys(docType){
   var k=['toName','toPostal','toAddress','toPhone','toFax','subject','date','slip'];
   if(docType==='quote')k=k.concat(['payTerms','validity','dterm']);
@@ -10689,7 +10697,7 @@ function agentYmdJa(s){var m=String(s||'').match(/(\d{4})[-\/年.](\d{1,2})[-\/�
    ・請求書・納品書・物品受領書は明細の備考を帳票ごとに直せる（rowRemarks）・備考を載せない（notesOff）。分けた請求書は紙ごと（sheets）。
    ・今の帳票（LEC）の手修正は従来どおり引き継ぐ（その帳票の手修正が無い項目だけ代理店の見積書の値）。
    保存先 order.agentDoc.h[quote|invoice|delivery|receipt]（請求書は sheets:{紙番号:{…}} も）、明細は order.agentDoc.rows（4帳票共通）。 */
-var AGENT_BILL_INHERIT_KEYS=['toName','toPostal','toAddress','toPhone','toFax','subject'];
+var AGENT_BILL_INHERIT_KEYS=['toName','toPostal','toAddress','toPhone','toFax','subject','staff'];/* v20.47: 担当者も今の帳票（DOC_EDIT_INHERIT_KEYS）と同じく請求書→納品書 */
 function agentLayer(ad,docType,sheetIdx){
   var hm=((ad&&ad.h)||{})[docType]||{},out={};
   Object.keys(hm).forEach(function(k){if(k!=='sheets')out[k]=hm[k];});
@@ -10721,7 +10729,8 @@ function agentHeader(order,docType,ad,sheetIdx){
     date:docDateOf(order,'quote'),slip:order.no||'',
     payTerms:payTermsDisp((oq.paymentTerms)||'前払い（銀行振り込み）'),payDue:'',
     validity:validUntilOf(oq),dterm:deliveryTermOf(oq),delivery:'',
-    notes:agentRen(fmt,Array.isArray(on)?on.join('\n'):String(on||''))
+    notes:agentRen(fmt,Array.isArray(on)?on.join('\n'):String(on||'')),
+    staff:agentStaffAuto(order,cust,fmt)/* v20.47 */
   };
   var qm=agentLayer(ad,'quote'),qv=Object.assign({},qAuto),qEd={};
   AGENT_H_KEYS.forEach(function(k){if(qm[k]!=null&&String(qm[k])!==''){qv[k]=String(qm[k]);qEd[k]=true;}});
@@ -10743,7 +10752,8 @@ function agentHeader(order,docType,ad,sheetIdx){
       payDue:le.payDue?(dv.payDue||''):'',
       validity:qv.validity,dterm:qv.dterm,
       delivery:dv.delivery||'',
-      notes:le.notes?agentRen(fmt,notes0):notes0
+      notes:le.notes?agentRen(fmt,notes0):notes0,
+      staff:le.staff?String(dv.staff||''):qv.staff/* v20.47: 今の帳票で担当者を手修正していればそれ、無ければ代理店の見積書の値 */
     };
   }
   var bm=isBill?agentLayer(ad,docType,sheetIdx):qm;
@@ -10827,9 +10837,8 @@ function agentDocHTML(order,docType,ad,sheetIdx){
   var dlvJa=String(hv.delivery||'').replace(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/,function(_,y,m,d){return y+'年'+(+m)+'月'+(+d)+'日';});
   if(isI&&dlvJa&&fmt!=='nrh')disp.push({text:'【納品日：'+dlvJa+'】'});
   if(isI&&dlvJa&&fmt==='nrh')disp.push({text:'納品日：'+dlvJa});
-  var minRows={global:18,plalocker:24,nrh:19,plastic:24}[fmt];
-  if(docType==='quote'&&order&&order.agentWithPO)minRows=Math.max(1,minRows-11);/* v20.33: 発注書付は発注書欄の分（空の行11行ぶん）を減らして A4 1枚に収める */
-  while(disp.length<minRows)disp.push({blank:true});
+  /* v20.47（2026-12-02 ユーザー「4社の代理店帳票の空白行を削除して1枚で出力できるように（例 QT-2026-429）」）:
+     様式の行数（18〜24行）まで空白行で埋めるのをやめた（明細と備考で A4 の2枚目にはみ出していた）。 */
   function cell(c,d){
     var st='';
     if(d.blank)return '<td>&nbsp;</td>';
@@ -10866,8 +10875,9 @@ function agentDocHTML(order,docType,ad,sheetIdx){
   var co='<div class="co" style="position:relative">'+(F.logo?'<img src="'+AGENT_LOGO_PLALOCKER+'" style="height:30px;display:block;margin:0 0 8px 0">':'')
     +'<div class="coname">'+E(F.name)+'</div>'
     +(fmt==='plastic'?'<div class="sm">〒'+E(F.postal)+' '+E(F.address)+'</div><div class="sm">TEL : '+E(F.tel)+'　FAX : '+E(F.fax)+'</div>'
+      +(hv.staff?'<div class="sm" data-agentstaff="1">担当 : '+E(hv.staff)+'</div>':'')
       :'<div>〒'+E(F.postal)+'</div><div>'+(fmt==='global'?'住所 ':'')+E(F.address)+'</div><div>TEL'+(fmt==='nrh'?'：':' ')+E(F.tel)+'</div><div>FAX'+(fmt==='nrh'?'：':' ')+E(F.fax)+'</div>'
-        +(F.staff?'<div>担当：'+E(F.staff)+'</div>':''))
+        +(hv.staff?'<div data-agentstaff="1">担当：'+E(hv.staff)+'</div>':''))
     +agentKakuinHTML(fmt,AGENT_KAKUIN_POS_BY[fmt])
     +'</div>';
   function stampBox(labels){return '<table class="stamp"><tr>'+labels.map(function(l){return '<th>'+l+'</th>';}).join('')+'</tr><tr>'+labels.map(function(){return '<td></td>';}).join('')+'</tr></table>';}
@@ -10927,7 +10937,8 @@ function agentDocHTML(order,docType,ad,sheetIdx){
     body+='</div>'+co+'</div>';
     body+=tbl;
     body+='<div class="foot">';
-    var stampL=fmt==='nrh'?(isQ?['承認','承認','担当']:isR?['受領印']:['承認','担当']):(isR?(fmt==='plalocker'?['受領印']:null):['承認印','上長印','担当']);
+    /* v20.47（2026-12-02 ユーザー「右下の押印欄を削除」）: 承認・上長・担当の欄は4社とも出さない。物品受領書の受領印（お客様が押す欄）は残す */
+    var stampL=isR&&(fmt==='nrh'||fmt==='plalocker')?['受領印']:null;
     if(isI){
       body+='<div><div class="sm" style="margin-bottom:2px">'+(fmt==='nrh'?'※'+E(payLine.replace('下記銀行口座に',''))+'<br>　恐れ入りますが、お振込手数料はお客様にてご負担下さい。':E(payLine))+'</div>'+bankTbl()
         +(fmt==='nrh'?'':'<div class="sm">※お振込手数料はお客様のご負担でお願い致します。</div>')
@@ -19579,8 +19590,9 @@ function OrdersPage(p){
             h('div',{style:{fontSize:10,fontWeight:700,color:'#92400E',marginBottom:4}},'🏷 代理店帳票だけの項目（宛先＝エンドユーザー・発行日・見積番号。空欄＝自動）'),
             h('div',{style:{display:'grid',gridTemplateColumns:'2fr 1fr 1fr 1fr',gap:6,marginBottom:4}},
               fld('toName','宛名（御中の前まで。空欄＝エンド納品先）'),fld('toPostal','〒'),fld('date','発行日'),fld('slip','見積番号')),
-            h('div',{style:{display:'grid',gridTemplateColumns:'2fr 1fr 1fr',gap:6}},
-              fld('toAddress','住所'),fld('toPhone','電話'),fld('toFax','FAX'))),
+            h('div',{style:{display:'grid',gridTemplateColumns:'2fr 1fr 1fr 1fr',gap:6}},
+              fld('toAddress','住所'),fld('toPhone','電話'),fld('toFax','FAX'),
+              fld('staff','担当者（会社欄のFAXの下。空欄＝エンド納品先の弊社担当）'))),
           h(QuoteEditPanel,{key:'agq-'+o.no,qo:qo,agent:true,agentFmt:fk,toast:p.toast,userName:p.userName,
             updQ:function(patch){agentQUpd(o.no,patch);},
             rowsOf:function(){return agentQuoteRows(o).rows;}}),
@@ -19944,7 +19956,7 @@ function OrdersPage(p){
           ),
           h('div',{style:{display:'flex',gap:4,marginBottom:6}},
             fldD('subject','件名',{flex:3}),
-            ag?null:fldD('staff','担当者',{flex:1})
+            fldD('staff',ag?'担当者（会社欄のFAXの下）':'担当者',{flex:1})
           ),
           h('div',{style:{display:'flex',gap:4,marginBottom:6}},
             fldD('date',isInv?'請求日':(m.docType==='receipt'&&ag?'発行日':'納品日'),{flex:1}),
