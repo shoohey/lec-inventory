@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.50（尼高関西の請求照合: 入庫料・出庫料もシステムで計算して照合）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.51（代理店値引きの単価・案件修正で明細を選んで直す</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -8810,7 +8810,7 @@ function agentLecRows(order){
   ds.forEach(function(r,i){if(ai<0&&(r.auto==='agent'||r.name===AGENT_DISC_NAME))ai=i;});
   var dk=ai>=0?discountRowKey(ai):'DISC_AG';
   var d=Math.floor(Math.max(0,parseInt(ag.subtotal)||0)*AGENT_DISC_RATE);
-  if(d>0)rows.push({rkey:dk,code:'F00064',name:AGENT_DISC_NAME,qty:1,unit:'式',price:'',amount:-d,tax:'',remark:rowRemark(agentOverlay(order),dk,''),discAuto:true,agentNew:true});
+  if(d>0)rows.push({rkey:dk,code:'F00064',name:AGENT_DISC_NAME,qty:1,unit:'式',price:-d,/* v20.51 依頼①: 単価欄も金額と同額（空欄だった） */amount:-d,tax:'',remark:rowRemark(agentOverlay(order),dk,''),discAuto:true,agentNew:true});
   var sub=0;
   rows.forEach(function(r,i){r.no=i+1;sub+=(parseInt(r.amount)||0);});
   return {rows:rows,subtotal:sub,agentSub:ag.subtotal,agentDisc:d};
@@ -8989,7 +8989,7 @@ function buildQuoteRows0(order){
   if(rows.some(function(r){return r.discAuto;})){
     var aBase=0;
     rows.forEach(function(x){if(x.discAuto||/^DISC/.test(x.rkey||'')||x.rentalPair)return;aBase+=parseInt(x.amount)||0;});
-    rows.forEach(function(r){if(r.discAuto){r.amount=-Math.floor(Math.max(0,aBase)*AGENT_DISC_RATE);r.price='';r.qty=1;r.unit='式';}});
+    rows.forEach(function(r){if(r.discAuto){r.amount=-Math.floor(Math.max(0,aBase)*AGENT_DISC_RATE);r.price=r.amount;/* v20.51 依頼①: 単価欄も金額と同額 */r.qty=1;r.unit='式';}});
   }
   /* レンタル品の相殺（マイナス）行は、単価の手修正を反映したあとのプラス行から作る＝必ず差引0になる */
   var expanded=[];
@@ -13933,8 +13933,47 @@ function InvPage(p){
   /* v18.46 修正５⑤: 登録済み案件の修正中は、その案件番号へ上書き保存する（新規採番しない）。
      editingMeta は上書き時に引き継ぐ情報（作成日・起票者）。 */
   var editingNo=us(null),editingMeta=us(null);
+  /* ===== v20.51（2026-12-03 依頼②「サイズや製品ラインの違う内容を一つの案件にしている案件（例 QT-2026-251）で、案件修正のとき明細を選んで台数を直したい」）=====
+     明細の本体の行を押すと、その内容を商品選択に入れる（selLineId）。直して「✓ 選んだ明細を更新」を押すと★同じ行（同じ id＝行キー L+id）を
+     その場で書き換える（並び順・行の備考・手入力の単価・構成表記がそのまま当たる）。「＋ 別製品ライン追加」は今までどおり新しい行を足す。 */
+  var selLineId=us(null);
   var removedLinesR=ur([]);/* v19.77: 案件修正中に削除した明細 {id,idx,kind}（同じ種類を追加したら id・位置を使い直す） */
   /* v18.46 修正５⑤: 案件番号の採番。修正モード中は元の案件番号をそのまま使う（新規採番しない） */
+  /* v18.72 修正17⑰ の読み込みを関数にした（v20.51 依頼②: 明細を選んで商品選択に入れるのにも使う） */
+  function loadLineToForm(f0){
+      if(f0.line)ln[1](f0.line);
+      doorLn[1](f0.doorLine&&f0.doorLine!==f0.line?f0.doorLine:'');
+      if(f0.size)sz[1](f0.size);
+      if(f0.type)tp[1](f0.type==='open'?'standard':f0.type);
+      if(f0.color)cl[1](f0.color);
+      lk[1](f0.lock||'none');
+      doorType[1](f0.doorType||'door');
+      hasDoor[1](!f0.noDoor&&f0.type!=='open');
+      hasBase[1](f0.hasBase!==false);
+      baseColor[1](f0.baseColor||'gy');
+      hasCap[1](f0.hasCap!==false);
+      shelfQty[1](parseInt(f0.shelfQty)||0);
+      shelfColor[1](f0.shelfColor||'bk');
+      hasNameplate[1](!!f0.hasNameplate);
+      hasNamePaper[1](!!f0.hasNamePaper);
+      extraJointScrew[1](parseInt(f0.jointScrewQty)||0);
+      extraCapScrew[1](parseInt(f0.capScrewQty)||0);
+      extraCapScrewGy[1](parseInt(f0.capScrewGyQty)||0);
+      extraSideJoint[1](parseInt(f0.sideJointQty)||0);
+      if(f0.vjNeed!==undefined)vjNeed[1](f0.vjNeed);
+      vjQty[1](f0.vjQty===undefined||f0.vjQty===null?'':String(f0.vjQty));
+      if(f0.inputMode==='direct'){
+        inputMode[1]('direct');
+        dQty[1](String(f0.qty||lineUnits(f0)||''));
+        dBase[1](String(lineBaseCountRaw(f0)||''));
+      }else{
+        inputMode[1]('grid');
+        blocks[1]((f0.blocks&&f0.blocks.length?f0.blocks:[{c:String(f0.islands||1),t:String(f0.tiers||1),g:0}]).map(function(b){return {c:String(b.c),t:String(b.t),g:parseInt(b.g)||0};}));
+      }
+      var cb0=(f0.colorBreakdown||[]).filter(function(c){return c&&c.qty>0;});
+      multiColor[1](cb0.length>1);
+      colorBreak[1](cb0.map(function(c){return {color:c.color,qty:c.qty};}));
+      }
   function takeOrderNo(prefix){
     if(editingNo[0])return editingNo[0];
     if(SPRING)return prefix+'-'+SPRING_FY+'-S'+String(nextON++).padStart(3,'0');/* v19.43: 春先は QT-2027-S001（通常と番号が重ならない） */
@@ -14206,40 +14245,7 @@ function InvPage(p){
        従来は明細リストにしか入らず、商品選択欄は初期値（Ver.2・Mサイズ・1列1段…）のままだったため、
        台数や色を直すのに全部入れ直す必要があった。 */
     var f0=cloned.find(function(l){return !l.isPartOnly&&!l.isFreeInput;});
-    if(f0){
-      if(f0.line)ln[1](f0.line);
-      doorLn[1](f0.doorLine&&f0.doorLine!==f0.line?f0.doorLine:'');
-      if(f0.size)sz[1](f0.size);
-      if(f0.type)tp[1](f0.type==='open'?'standard':f0.type);
-      if(f0.color)cl[1](f0.color);
-      lk[1](f0.lock||'none');
-      doorType[1](f0.doorType||'door');
-      hasDoor[1](!f0.noDoor&&f0.type!=='open');
-      hasBase[1](f0.hasBase!==false);
-      baseColor[1](f0.baseColor||'gy');
-      hasCap[1](f0.hasCap!==false);
-      shelfQty[1](parseInt(f0.shelfQty)||0);
-      shelfColor[1](f0.shelfColor||'bk');
-      hasNameplate[1](!!f0.hasNameplate);
-      hasNamePaper[1](!!f0.hasNamePaper);
-      extraJointScrew[1](parseInt(f0.jointScrewQty)||0);
-      extraCapScrew[1](parseInt(f0.capScrewQty)||0);
-      extraCapScrewGy[1](parseInt(f0.capScrewGyQty)||0);
-      extraSideJoint[1](parseInt(f0.sideJointQty)||0);
-      if(f0.vjNeed!==undefined)vjNeed[1](f0.vjNeed);
-      vjQty[1](f0.vjQty===undefined||f0.vjQty===null?'':String(f0.vjQty));
-      if(f0.inputMode==='direct'){
-        inputMode[1]('direct');
-        dQty[1](String(f0.qty||lineUnits(f0)||''));
-        dBase[1](String(lineBaseCountRaw(f0)||''));
-      }else{
-        inputMode[1]('grid');
-        blocks[1]((f0.blocks&&f0.blocks.length?f0.blocks:[{c:String(f0.islands||1),t:String(f0.tiers||1),g:0}]).map(function(b){return {c:String(b.c),t:String(b.t),g:parseInt(b.g)||0};}));
-      }
-      var cb0=(f0.colorBreakdown||[]).filter(function(c){return c&&c.qty>0;});
-      multiColor[1](cb0.length>1);
-      colorBreak[1](cb0.map(function(c){return {color:c.color,qty:c.qty};}));
-    }
+    if(f0)loadLineToForm(f0);
     if(ro.wh)selWH[1](ro.wh);
     multiWH[1]([]);selMulti[1](null);
     /* v19.87（2026-11-06 依頼②「案件修正で在庫確認・見積画面に戻ると入力内容がリセットされる（複数倉庫など）」）:
@@ -14376,8 +14382,11 @@ function InvPage(p){
   },[JSON.stringify(blocks[0]),tp[0],hasSideJt[0],inputMode[0],ln[0],sz[0]]);
 
   /* v18.55 修正９⑦: 「別製品ライン追加」ボタンから成否を判定できるよう true/false を返すようにした */
-  function addLine(){
+  function addLine(replaceId){
     if(!cust)return false;
+    if(typeof replaceId!=='number'&&typeof replaceId!=='string')replaceId=null;/* onClick のイベントを受けない */
+    var repOld=replaceId!=null?lines[0].find(function(l){return l.id===replaceId;}):null;
+    if(replaceId!=null&&!repOld){selLineId[1](null);return false;}
     /* v18 P2(要望4): 営業は明細追加→在庫確認まで可。書込ブロックは後発ログインの全体ロック(lockReadOnly)のみ */
     /* v18.25 要望⑥: 在庫確認(明細追加)はローカル操作で共有在庫を書き換えないため、後発ロック(lockReadOnly)/営業でも全員可。保存・仮押さえ・受注確定は別途 p.isReadOnly でブロックされる。 */
     var lock=(!hasDoor[0]||jp2XLNoDoor)?'none':lk[0];/* v18.32 要望⑥: jp2×XLは扉なし＝錠なしを保存時にも強制 */
@@ -14418,7 +14427,9 @@ function InvPage(p){
     /* v19.31: パーソナル貸与品がある学校は、レンタル品（ベース・上下ジョイント・サイドジョイント）を不足分だけ計上する */
     /* v19.32: チェックを外したときも学校のひも付け（off:true）は持たせる（納品完了で納品として登録するため） */
     if(tp[0]==='personal'&&rentalRes.s&&rentalRes.s.blocks[rentalRes.bi]&&!rentalRes.s.blocks[rentalRes.bi].joset){
-      var rst=rentalStatusMinus(rentalStatus(rentalRes.s,rentalRes.bi,rentalFy[0],rentalMid[0]?{mid:true}:null),rentalUsed);
+      /* v20.51: 選んだ明細を更新するときは、その明細の分を使用済みに数えない */
+      var rUsed=repOld?rentalUsedByLines(lines[0].filter(function(l){return l.id!==replaceId;}),rentalRes.s.id,rentalRes.bi,rentalFy[0]):rentalUsed;
+      var rst=rentalStatusMinus(rentalStatus(rentalRes.s,rentalRes.bi,rentalFy[0],rentalMid[0]?{mid:true}:null),rUsed);
       var rc=rentalCompare(rst,rentalNeed);
       var rs={sid:rentalRes.s.id,bi:rentalRes.bi,fy:rentalFy[0],school:rentalRes.s.name,need:{},use:{}};
       if(rentalMid[0]){rs.mid=true;rs.grade=rentalGrade[0]||1;}/* v19.36: 期中の追加（納品完了でその学年の列として登録） */
@@ -14426,7 +14437,9 @@ function InvPage(p){
       else{rs.off=true;rc.forEach(function(r){rs.need[r.g]=r.need;rs.use[r.g]=0;});}
       lineObj.rentalShort=rs;
     }
-    var nl=placeLine(lines[0],lineObj);/* v19.77: 案件修正で削除した行の位置・行キーを使い直す */
+    var nl;
+    if(repOld){lineObj.id=repOld.id;nl=lines[0].map(function(l){return l.id===repOld.id?lineObj:l;});}/* v20.51: 同じ行をその場で書き換える */
+    else nl=placeLine(lines[0],lineObj);/* v19.77: 案件修正で削除した行の位置・行キーを使い直す */
     lines[1](nl);doCheck(nl,selWH[0]||'');
     return true;
   }
@@ -14500,6 +14513,22 @@ function InvPage(p){
      その行に当たらなくなり、行は一番下へ回り、金額も単価マスタの金額に戻っていた。
      【対応】案件修正中に削除した行を覚えておき、同じ種類の行（本体／同じ部材の単品／自由入力）を追加したら
      　　　 ★削除した行の id と位置を使い直す（＝行キーが変わらないので、手修正がそのまま当たる）。 */
+  ue(function(){if(selLineId[0]!=null&&!lines[0].some(function(l){return l.id===selLineId[0];}))selLineId[1](null);},[lines[0]]);
+  /* v20.51: 明細の本体の行を選んで商品選択に入れる（もう一度押すと選択を外す） */
+  function pickLine(l){
+    if(!l||l.isPartOnly||l.isFreeInput)return;
+    if(selLineId[0]===l.id){selLineId[1](null);return;}
+    loadLineToForm(l);
+    var rs=l.rentalShort;
+    if(rs){rentalApply[1](!rs.off);if(rs.fy)rentalFy[1](rs.fy);rentalMid[1](!!rs.mid);if(rs.mid)rentalGrade[1](rs.grade||1);}
+    selLineId[1](l.id);
+    p.toast('明細「'+sizeLabel(l.line,l.size)+' '+fm(l.qty)+'台」を商品選択に入れました。台数などを直して「✓ 選んだ明細を更新」を押してください');
+  }
+  function updSelLine(){
+    var id=selLineId[0];if(id==null)return;
+    var _lo=LINES.find(function(l){return l.id===ln[0];})||{};
+    if(addLine(id)){selLineId[1](null);p.toast('明細を更新しました（'+(_lo.name||'')+' '+(ln[0]==='sa'?'Sα':sz[0])+' '+qty+'台）');}
+  }
   function lineKindOf(l){return !l?'':(l.isFreeInput?'free':(l.isPartOnly?('part:'+l.partKey):'body'));}
   function remLine(id){
     if(editingNo[0]){var ix0=lines[0].findIndex(function(l){return l.id===id;});if(ix0>=0)removedLinesR.current.push({id:id,idx:ix0,kind:lineKindOf(lines[0][ix0])});}
@@ -15531,6 +15560,10 @@ function InvPage(p){
                棚板入力の下に「別製品ライン追加」ボタンを新設した。押すと現在の「製品ライン〜棚板」の選択内容が
                明細に追加され、そのまま次の製品ラインの入力を続けられる（選択内容は残るのでサイズ・台数だけ変えればよい）。
                ※画面下部の「＋ 在庫確認・明細追加」と同じ処理。行き来せずに繰り返し追加できるよう、この位置にも置いている。 */
+            selLineId[0]!=null?h('div',{'data-selline':'1',style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',marginBottom:6,padding:'5px 6px',background:'#EFF6FF',border:'1px solid #93C5FD',borderRadius:5}},
+              h('span',{style:{fontSize:9,fontWeight:700,color:'#1E3A8A'}},'✎ 明細を選択中: '+(function(){var sl=lines[0].find(function(l){return l.id===selLineId[0];});return sl?(sizeLabel(sl.line,sl.size)+' '+fm(sl.qty)+'台'):'';})()),
+              h('button',{className:'btn btn-nv','data-updline':'1',style:{fontWeight:700},onClick:updSelLine},'✓ 選んだ明細を更新'),
+              h('button',{className:'btn btn-xs btn-ol',onClick:function(){selLineId[1](null);}},'選択を外す')):null,
             h('div',{style:{display:'flex',gap:6,alignItems:'center',marginBottom:6}},
               h('button',{className:'btn btn-tl',style:{fontWeight:700},onClick:function(){
                 var _lo=LINES.find(function(l){return l.id===ln[0];})||{};
@@ -15570,7 +15603,8 @@ function InvPage(p){
             /* 閲覧画面はここに1つだけ置く（過不足欄・「見積書のみ作成」の下のボタンの両方から開く） */
             h(RentalViewer,{show:!!rentalView[0],initSid:rentalView[0]&&rentalView[0].sid,markSid:rentalView[0]&&rentalView[0].sid,markBi:rentalView[0]&&rentalView[0].bi,/* v20.07: 顧客選択画面と同じく全ブロックを出し、使っているブロックに印 */
               onlyIds:rentalView[0]&&rentalView[0].only,onlyLabel:cust&&cust.name,userName:p.userName,isReadOnly:p.isReadOnly,onClose:function(){rentalView[1](null);}}),
-            h('button',{className:'btn btn-nv',style:{width:'100%'},onClick:addLine},'＋ 在庫確認・明細追加')
+            selLineId[0]!=null?h('button',{className:'btn btn-nv',style:{width:'100%',marginBottom:4},onClick:updSelLine},'✓ 選んだ明細を更新（在庫確認）'):null,
+            h('button',{className:selLineId[0]!=null?'btn btn-ol':'btn btn-nv',style:{width:'100%'},onClick:function(){addLine();}},selLineId[0]!=null?'＋ 別の明細として追加':'＋ 在庫確認・明細追加')
           )
         ),
         /* Parts-only section */
@@ -15690,7 +15724,10 @@ function InvPage(p){
             }
             var to=TYPES.find(function(x){return x.v===l.type;});
             var isNoDoor=l.noDoor===true||l.type==='open';
-            return h('div',{className:'olc',key:l.id},
+            var isSel=selLineId[0]===l.id;
+            return h('div',{className:'olc',key:l.id,'data-pickline':String(l.id),onClick:function(e){if(e.target&&e.target.closest&&e.target.closest('button'))return;pickLine(l);},
+              title:isSel?'選択中（もう一度押すと外します）':'押すとこの明細の内容を商品選択に入れて、台数などを直せます',
+              style:Object.assign({cursor:'pointer'},isSel?{background:'#DBEAFE',outline:'2px solid #3B82F6'}:{})},
               isNoDoor?h('div',{style:{width:14,height:14,borderRadius:3,background:'var(--g200)',flexShrink:0}}):h('div',{style:{width:14,height:14,borderRadius:3,background:co?co.x:'#ccc',flexShrink:0}}),
               h('div',{style:{flex:1,fontSize:10}},
                 h('b',null,sizeLabel(l.line,l.size)+(!isNoDoor&&co&&!l.colorBreakdown?' '+co.l:'')),
@@ -15703,6 +15740,7 @@ function InvPage(p){
                 lineWhAvail(l)
               ),
               h('b',{style:{fontSize:12}},fm(l.qty)+'台'),
+              h('button',{className:'btn btn-xs '+(isSel?'btn-nv':'btn-ol'),'data-pickbtn':'1',onClick:function(){pickLine(l);},title:'この明細を商品選択に入れて直す'},isSel?'選択中':'✎'),
               h('button',{className:'btn btn-xs btn-rd',onClick:function(){remLine(l.id);}},'✕')
             );
           });})())
