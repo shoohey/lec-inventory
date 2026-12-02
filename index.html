@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.47（代理店帳票: 空白行なし・押印欄削除・担当者）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.48（代理店帳票: 1枚に入らないときは自動で縮小）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -10789,6 +10789,24 @@ function agentDocTitle(fmt,docType){
   return (fmt==='global'||fmt==='plastic')?'受領書':'物品受領書';
 }
 var AGENT_DOC_LABELS={quote:'見積書',invoice:'請求書',delivery:'納品書',receipt:'物品受領書'};
+/* ===== v20.48（2026-12-02 ユーザー「QT-2026-429 で発注書付きの見積にすると最下部が2ページ目にはみ出す。スペースの限界はあるが可能な範囲で自動で縮小して1ページに」） =====
+   代理店帳票の紙（.sheet[data-agentdoc]）ごとに、開いたウィンドウの中で中身の高さを測り、A4（297mm）を超えるときだけ
+   CSS zoom で縮小して1枚に収める（幅は 210mm÷倍率 にして、縮小後も紙の幅いっぱいのまま）。
+   ★縮小は AGENT_FIT_MIN（0.7）まで。それでも入らない（明細がとても多い）ときは縮小せず従来どおり2枚以上で出す。
+   ★フォント（Noto Sans JP）を読み込んでから測り直す。印刷ダイアログは測り終わってから（window.__lecReady・openPrintWindow が待つ）。
+   ★見積書（発注書付も）・請求書・納品書・物品受領書の4帳票とも、1枚を超えるときだけ効く（1枚に入る帳票は何も変わらない）。 */
+var AGENT_FIT_MIN=0.7;
+var AGENT_FIT_SCRIPT='<script>(function(){var MIN='+AGENT_FIT_MIN+';'
+  +'function fit(){var ss=document.querySelectorAll(".sheet[data-agentdoc]"),pg=297*96/25.4-3;'
+  +'for(var i=0;i<ss.length;i++){var s=ss[i];s.style.zoom="";s.style.width="";s.style.minHeight="0";s.removeAttribute("data-agentfit");'
+  +'var h=s.offsetHeight,z=1;'
+  +'for(var k=0;k<4&&h>pg;k++){z=Math.floor(z*pg/h*1000)/1000;if(z<MIN)break;s.style.width=(210/z)+"mm";h=s.offsetHeight*z;}'
+  +'if(z<1&&z>=MIN&&h<=pg){s.style.width=(210/z)+"mm";s.style.zoom=z;s.style.minHeight=(297/z-1)+"mm";s.setAttribute("data-agentfit",z);}'
+  +'else{s.style.width="";s.style.minHeight="";}}}'
+  +'window.__lecReady=new Promise(function(res){function go(){try{fit();}catch(e){}'
+  +'var f=document.fonts&&document.fonts.ready;if(f&&f.then)f.then(function(){try{fit();}catch(e){}res();},res);else res();setTimeout(res,2500);}'
+  +'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();});'
+  +'})();<\/script>';
 /* ===== 代理店帳票の印刷用HTML ===== */
 function agentDocHTML(order,docType,ad,sheetIdx){
   var fmt=agentFmtOf(order)||'global',F=AGENT_FMTS[fmt];
@@ -10997,7 +11015,7 @@ function agentDocHTML(order,docType,ad,sheetIdx){
   if(isQ&&order.agentWithPO)body+=purchaseOrderHTML(order,q.total,{to:F.name,no:hv.slip||order.no,bd:true});
   var html='<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>'+E(title+' '+(hv.slip||order.no))+'</title>'
     +'<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">'
-    +'<style>'+css+'</style></head><body><div class="sheet" data-agentfmt="'+fmt+'" data-agentdoc="'+docType+'">'+body+'</div></body></html>';
+    +'<style>'+css+'</style>'+AGENT_FIT_SCRIPT+'</head><body><div class="sheet" data-agentfmt="'+fmt+'" data-agentdoc="'+docType+'">'+body+'</div></body></html>';
   return {html:html,rows:q.rows,subtotal:q.subtotal,tax:q.tax,total:q.total,hv:hv,fmt:fmt};
 }
 /* 手修正の入力 → 保存形（空欄は入れない）。何も無ければ null */
