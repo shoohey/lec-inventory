@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.49（尼高関西の請求照合: 商品マスタに無い品目は在庫表の入数）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.50（尼高関西の請求照合: 入庫料・出庫料もシステムで計算して照合）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -22363,14 +22363,15 @@ function whbReadAmago(wb,fileName){
   for(var r=ha.r+1;r<A.length;r++){var x=A[r]||[],nm=String(x[ha.c]||'').trim();if(!nm)continue;
     items.push({code:nm,name:nm,open:whbNum(x[cO]),outT:Math.round(whbNum(x[cOut])),inT:Math.round(whbNum(x[cIn])),end:[whbNum(x[c1]),whbNum(x[c2]),whbNum(x[c3])],iri:iri[whbN(nm)]||0});}
   /* 保管数シート（旧ツールと同じ。期ごとのケース数＝保管料の数量） */
-  var H=whbAoa(wb,hn),hh=whbFind(H,'商品名称',10),cases=[0,0,0],caseIn=0,caseOut=0;
+  var H=whbAoa(wb,hn),hh=whbFind(H,'商品名称',10),cases=[0,0,0],caseIn=0,caseOut=0,caseRows={};
   if(hh){var hrw=H[hh.r];function hc(l){return hrw.findIndex(function(x){return String(x).trim()===l;});}
     var k1=hc('1期ケース数'),k2=hc('2期ケース数'),k3=hc('3期ケース数'),i1=hc('1期入庫'),i2=hc('2期入庫'),i3=hc('3期入庫'),o1=hc('1期出庫'),o2=hc('2期出庫'),o3=hc('3期出庫');
     for(r=hh.r+1;r<H.length;r++){var y=H[r]||[];if(!String(y[hh.c]||'').trim())continue;
-      cases[0]+=whbNum(y[k1]);cases[1]+=whbNum(y[k2]);cases[2]+=whbNum(y[k3]);caseIn+=whbNum(y[i1])+whbNum(y[i2])+whbNum(y[i3]);caseOut+=whbNum(y[o1])+whbNum(y[o2])+whbNum(y[o3]);}}
+      cases[0]+=whbNum(y[k1]);cases[1]+=whbNum(y[k2]);cases[2]+=whbNum(y[k3]);caseIn+=whbNum(y[i1])+whbNum(y[i2])+whbNum(y[i3]);caseOut+=whbNum(y[o1])+whbNum(y[o2])+whbNum(y[o3]);
+      caseRows[whbN(y[hh.c])]={in:Math.round((whbNum(y[i1])+whbNum(y[i2])+whbNum(y[i3]))*10)/10,out:Math.round((whbNum(y[o1])+whbNum(y[o2])+whbNum(y[o3]))*10)/10};}}
   var ym='',m=/(\d{4})[.\-](\d{2})[.\-]\d{2}/.exec(String(fileName||''));if(m)ym=m[1]+'-'+m[2];
   if(!ym&&rn){var R=whbAoa(wb,rn);for(r=1;r<R.length&&!ym;r++){var dv=(R[r]||[])[3];if(typeof dv==='number'){var dd=new Date(Math.round((dv-25569)*86400000));ym=dd.getUTCFullYear()+'-'+('0'+(dd.getUTCMonth()+1)).slice(-2);}}}
-  return {items:items,cases:cases,caseIn:Math.round(caseIn*10)/10,caseOut:Math.round(caseOut*10)/10,ym:ym,file:fileName||''};
+  return {items:items,cases:cases,caseIn:Math.round(caseIn*10)/10,caseOut:Math.round(caseOut*10)/10,caseRows:caseRows,ym:ym,file:fileName||''};
 }
 /* 八木熊: 請求CSV（Shift-JIS）／Excel の明細行 */
 function whbCsv(text){
@@ -22561,18 +22562,42 @@ function WhbSapporo(p){
       h('div',{style:{fontSize:12,fontWeight:700,marginTop:6}},'② システムの入出庫との突き合わせ（月初・入荷・出荷・各期末の在庫）'),
       h(WhbResultTable,{wh:'sapporo',res:res,lineMode:'jp*',userName:p.userName,ro:p.ro,onChange:function(){bump[1](bump[0]+1);}})));
 }
+/* v20.50（2026-12-02 ユーザー「出庫量もシステムで計算して照合して欲しい」）
+   入庫料・出庫料のケース数をシステムの台帳から出す。計算は xlsm の「保管数」シートと同じ：
+   品目ごと・期ごとに ROUNDUP(数量÷入数, 小数1桁) を足す（例: 南京錠 1個÷150＝0.1、トップボード 2枚÷16＝0.2）。
+   ★入数が分からない品目は数えられないので noIri に出す（画面で注意）。 */
+function whbCeil1(v){return v>0?Math.ceil(Math.round(v*1e6)/1e5)/10:0;}
+function whbCaseIO(res){
+  var t={in:0,out:0,rows:[],noIri:[]};
+  (res||[]).forEach(function(o){var s=o.sys,iri=o.src&&o.src.iri;if(!s)return;
+    var qi=s.inq[0]+s.inq[1]+s.inq[2],qo=s.outq[0]+s.outq[1]+s.outq[2];if(!(qi>0)&&!(qo>0))return;
+    if(!iri){t.noIri.push(o.name);return;}
+    var ci=0,co=0;for(var p=0;p<3;p++){ci+=whbCeil1(s.inq[p]/iri);co+=whbCeil1(s.outq[p]/iri);}
+    ci=Math.round(ci*10)/10;co=Math.round(co*10)/10;t.in+=ci;t.out+=co;
+    t.rows.push({name:o.name,iri:iri,qi:qi,qo:qo,ci:ci,co:co});});
+  t.in=Math.round(t.in*10)/10;t.out=Math.round(t.out*10)/10;
+  return t;
+}
 var WHB_AK_ROWS=[['st1','保管料（1期）'],['st2','保管料（2期）'],['st3','保管料（3期）'],['in','入庫料'],['out','出庫料']];
 function WhbAmago(p){
   var R=us(null),bump=us(0),inp=us(function(){try{return JSON.parse(localStorage.getItem('lec_whb_ak')||'{}')||{};}catch(e){return {};}});
   function load(fs){whbReadFile(fs[0],function(e,r){if(e||!r.wb){R[1]({error:'読めませんでした'});return;}var x=whbReadAmago(r.wb,fs[0].name);R[1](x);if(x.ym)p.setYm(x.ym);});}
   function setV(k,v){var o=Object.assign({},inp[0]);o[k]=v;inp[1](o);try{localStorage.setItem('lec_whb_ak',JSON.stringify(o));}catch(e){}}
-  var x=R[0],ym=(x&&x.ym)||p.ym,res=null,sysCases=null;
+  var x=R[0],ym=(x&&x.ym)||p.ym,res=null,sysCases=null,sysIO=null;
   if(x&&!x.error){
     res=whbCompareStockList('amago',x.items,ym,whbLedgerRows(),function(it){return whbGuessAmago(it.name);});
     sysCases=whbBoxes(res,function(o){return o.src.iri;},function(o,k){var s=o.sys;if(!s)return 0;var op=k===0?s.open:s.end[k-1];return op+s.inq[k];});
+    sysIO=whbCaseIO(res);
   }
   var calc={st1:x&&!x.error?x.cases[0]:null,st2:x&&!x.error?x.cases[1]:null,st3:x&&!x.error?x.cases[2]:null,in:x&&!x.error?x.caseIn:null,out:x&&!x.error?x.caseOut:null};
-  var sysv={st1:sysCases&&sysCases[0],st2:sysCases&&sysCases[1],st3:sysCases&&sysCases[2]};
+  var sysv={st1:sysCases&&sysCases[0],st2:sysCases&&sysCases[1],st3:sysCases&&sysCases[2],in:sysIO?sysIO.in:null,out:sysIO?sysIO.out:null};
+  /* v20.50: 入庫料・出庫料は xlsm とシステムのケース数も判定に入れる（保管料は今までどおり請求書と xlsm だけ） */
+  var SYS_JUDGE={in:1,out:1};
+  /* 品目ごとの内訳（xlsm とシステム）。入庫・出庫のどちらかがある品目だけ */
+  var ioRows=[];if(sysIO&&x&&x.caseRows){var seen={};
+    sysIO.rows.forEach(function(r){var w=x.caseRows[whbN(r.name)]||{in:0,out:0};seen[whbN(r.name)]=1;ioRows.push({name:r.name,qi:r.qi,qo:r.qo,si:r.ci,so:r.co,wi:w.in,wo:w.out});});
+    Object.keys(x.caseRows).forEach(function(k){var w=x.caseRows[k];if(seen[k]||!(w.in>0||w.out>0))return;var it=(x.items||[]).filter(function(i){return whbN(i.name)===k;})[0];
+      ioRows.push({name:it?it.name:k,qi:null,qo:null,si:0,so:0,wi:w.in,wo:w.out});});}
   return h('div',null,
     h('div',{style:{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}},
       h(WhbFileBtn,{k:'amago',label:'📂 在庫数のxlsmを選ぶ',accept:'.xlsm,.xlsx',onFiles:load}),
@@ -22587,11 +22612,22 @@ function WhbAmago(p){
       h('tbody',null,WHB_AK_ROWS.map(function(r){
         var k=r[0],q=ykPONum(inp[0][k+'_q']),u=ykPONum(inp[0][k+'_u']),a=ykPONum(inp[0][k+'_a']),c=calc[k],sv=sysv[k];
         var exp=(q!=null&&u!=null)?Math.round(q*u):null,okA=(exp!=null&&a!=null)?exp===Math.round(a):null,okQ=(q!=null&&c!=null)?Math.round(q*10)===Math.round(c*10):null;
-        var known=okA!==null||okQ!==null,ok=okA!==false&&okQ!==false;
+        var okS=(SYS_JUDGE[k]&&sv!=null&&c!=null)?Math.round(sv*10)===Math.round(c*10):null;
+        var known=okA!==null||okQ!==null||okS!==null,ok=okA!==false&&okQ!==false&&okS!==false;
+        var why=[];if(okQ===false)why.push('請求書とxlsm');if(okS===false)why.push('xlsmとシステム');if(okA===false)why.push('金額');
         function cell(f){return h('td',null,h('input',{className:'inp','data-whbakin':k+'_'+f,style:{width:80,fontSize:11,padding:'1px 4px',textAlign:'right'},value:inp[0][k+'_'+f]||'',onChange:function(e){setV(k+'_'+f,e.target.value);}}));}
         return h('tr',{key:k},h('td',null,r[1]),cell('q'),cell('u'),cell('a'),h('td',{style:{textAlign:'right'}},exp==null?'—':fm(exp)),h('td',{style:{textAlign:'right'}},c==null?'—':fm(c)),
-          h('td',{style:{textAlign:'right'}},sv==null?'—':fm(sv)),h('td',{style:{fontWeight:700,color:!known?'var(--g500)':(ok?'#276749':'#c53030')}},!known?'—':(ok?'一致':'不一致')));
+          h('td',{style:{textAlign:'right'}},sv==null?'—':fm(sv)),h('td',{'data-whbakj':k,style:{fontWeight:700,color:!known?'var(--g500)':(ok?'#276749':'#c53030')}},!known?'—':(ok?'一致':'不一致'),
+            why.length?h('span',{style:{fontWeight:400,fontSize:10,marginLeft:4}},'（'+why.join('・')+'が違う）'):null));
       }))),
+    sysIO&&sysIO.noIri.length?h('div',{style:{fontSize:11,color:'#975a16',marginTop:4}},'⚠ 入数が分からないため入庫・出庫のケース数に入れていない品目: '+sysIO.noIri.join('、')):null,
+    ioRows.length?h('details',{'data-whbakio':1,style:{fontSize:11,marginTop:6},open:ioRows.some(function(r){return Math.round(r.si*10)!==Math.round(r.wi*10)||Math.round(r.so*10)!==Math.round(r.wo*10);})},
+      h('summary',{style:{cursor:'pointer'}},'入庫・出庫のケース数の内訳（品目ごと・期ごとに 数量÷入数 を小数1桁に切り上げ）'),
+      h('table',{className:'tbl',style:{fontSize:11,width:'auto'}},
+        h('thead',null,h('tr',null,['品目','出庫数（システム）','出庫ケース xlsm','出庫ケース システム','入庫数（システム）','入庫ケース xlsm','入庫ケース システム'].map(function(t){return h('th',{key:t},t);}))),
+        h('tbody',null,ioRows.map(function(r,i){var bo=Math.round(r.so*10)!==Math.round(r.wo*10),bi=Math.round(r.si*10)!==Math.round(r.wi*10);
+          function td(v,bad){return h('td',{style:{textAlign:'right',color:bad?'#c53030':null,fontWeight:bad?700:null}},v==null?'—':fm(v));}
+          return h('tr',{key:i},h('td',null,r.name),td(r.qo),td(r.wo,bo),td(r.so,bo),td(r.qi),td(r.wi,bi),td(r.si,bi));})))):null,
     res?h('div',null,
       h('div',{style:{fontSize:12,fontWeight:700,marginTop:8}},'② システムの入出庫との突き合わせ（月初・入庫・出庫・各期末の在庫）'),
       h(WhbResultTable,{wh:'amago',res:res,lineMode:'jp*',userName:p.userName,ro:p.ro,onChange:function(){bump[1](bump[0]+1);}})):null);
