@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.55（請求照合: SSコネクター・アンカー穴キャップは日本製Ver.1/Ver.2の合算で照合）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.56（請求照合: 新柏のパーツ一式をネジごとの箱数の合計で照合）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -22166,7 +22166,7 @@ function whbSlotVal(line,wh,it){
 function whbSlotExists(wh,it){return whbLinesOf(it).some(function(l){return whbSlotVal(l,wh,it)!==undefined;});}
 function whbStockNow(wh,it){var t=0;whbLinesOf(it).forEach(function(l){t+=parseInt(whbSlotVal(l,wh,it),10)||0;});return t;}
 function whbItemLabel(it){
-  if(!it)return '';if(it.skip)return '照合しない';
+  if(!it)return '';if(it.skip)return '照合しない';if(it.set&&WHB_KASHIWA_SETS[it.set])return WHB_KASHIWA_SETS[it.set].label;
   var ln=it.l==='jp*'?'日本製':((LINES.find(function(x){return x.id===it.l;})||{}).name||it.l);
   return partLabelJP(it.k,it.s||'',it.c,whbIsDoor(it.k))+(whbCommon(it.k)?'':'【'+ln+'】');
 }
@@ -22283,6 +22283,7 @@ function whbGuess(t,size,line,wh){
 /* 新柏の商品名（'L-ﾄﾞｱﾎﾞｰﾄﾞ ﾊﾟｽﾃﾙﾌﾞﾙｰ 蓄光(Ver.2)'）。fileLine＝'jp'（日本製の請求書）／'tw'（台湾製） */
 function whbGuessKashiwa(name,fileLine){
   var t=whbN(name),m=/^(SSS|SS|XL|Sα|S|M|L)-/.exec(t),size=m?m[1]:'';
+  var set=whbKashiwaSetOf(t,fileLine);if(set)return set;
   var line=fileLine==='tw'?(size==='Sα'?'sa':'tw'):(/\(Ver\.2\)/.test(t)?'jp2':'jp01');
   size=size==='SSS'?'3S':(size==='Sα'?'S':size);
   /* (Ver.2) の付かない商品でも Ver.1 に在庫の枠が無いもの（XLコネクター・ハンガーパイプなど）は Ver.2 で探す */
@@ -22293,6 +22294,35 @@ function whbGuessKashiwa(name,fileLine){
   return g;
 }
 var WHB_JP_SHARED={connector:1,anchorCap:1};
+/* v20.56: 新柏の「パーツ一式」はネジの詰め合わせ（2026-12-03 ユーザー）。
+   ・パーツ一式（日本製）＝ジョイントネジ SMLXL（2500/箱）＋目隠しネジ（6000/箱。目隠しネジはサイズ共通なのでこちらで数える）
+   ・SS-パーツ一式＝ジョイントネジ SS・3S（2500/箱）だけ
+   ・台湾製のパーツ一式（連結ネジ/目隠しネジ）＝Sα のジョイントネジ・目隠しネジ（Sα の入数）
+   部材ごとに 個数÷入数 を切り上げて箱数にし、その合計で比べる（例 ジョイントネジ5000＋目隠しネジ6000＝2＋1＝3箱） */
+var WHB_KASHIWA_SETS={
+  sml:{label:'パーツ一式（ジョイントネジ SMLXL＋目隠しネジ）',l:'jp*',ks:['jointScrew_sml_bk','capScrew_bk','capScrew_gy']},
+  ss:{label:'SS-パーツ一式（ジョイントネジ SS・3S）',l:'jp*',ks:['jointScrew_ss_bk','jointScrew_ss_gy']},
+  sa:{label:'パーツ一式（Sα ジョイントネジ＋目隠しネジ）',l:'sa',ks:['jointScrew_sml_bk','capScrew_bk','capScrew_gy']}
+};
+function whbKashiwaSetOf(t,fileLine){
+  if(!/パーツ一式/.test(t))return null;
+  var k=fileLine==='tw'?'sa':(/^SS-/.test(t)?'ss':'sml');
+  return {set:k,l:WHB_KASHIWA_SETS[k].l,k:'@set',s:'',c:''};
+}
+/* パーツ一式のシステムの数（部材ごとにケース数へ換算して合計） */
+function whbSysSet(ym,it,rows){
+  var S=WHB_KASHIWA_SETS[it.set],tot=null,parts=[];
+  S.ks.forEach(function(k){
+    var one={l:S.l,k:k,s:'',c:''};if(!whbSlotExists('kashiwa',one))return;
+    var iri=getIrisu(k,undefined,S.l==='jp*'?'jp2':S.l),pc=whbSys('kashiwa',ym,one,rows),cs=whbSysToCase(pc,iri);
+    parts.push({k:k,iri:iri,pcs:pc.end[2],cases:cs.end[2]});
+    if(!tot){tot=cs;return;}
+    tot.open+=cs.open;for(var p=0;p<3;p++){tot.inq[p]+=cs.inq[p];tot.outq[p]+=cs.outq[p];tot.adj[p]+=cs.adj[p];tot.end[p]+=cs.end[p];
+      Object.keys(cs.refs[p]).forEach(function(r){tot.refs[p][r]=(tot.refs[p][r]||0)+cs.refs[p][r];});}
+  });
+  if(tot)tot.parts=parts;
+  return tot;
+}
 /* 札幌（アイテム＋色の2列。'サイドボード' / 'S(グレー)'、'扉〈ホタ〉パステルブルー' / 'Ｓ'） */
 function whbGuessSapporo(item,color){
   var c=whbN(color),t=whbN(item)+c,m=/^(SSS|SS|XL|S|M|L)(?![A-Za-z])/.exec(c),size=m?m[1]:'';
@@ -22422,6 +22452,15 @@ function whbCompareKashiwa(R,ym,rows){
     var zero=!it.A&&!it.bal[2]&&!(it.inq[0]+it.inq[1]+it.inq[2])&&!(it.outq[0]+it.outq[1]+it.outq[2]);
     if(!mp){o.status=zero?'在庫なし':'未対応';return o;}
     if(mp.skip){o.status='照合しない';return o;}
+    if(mp.set){
+      var ss=WHB_KASHIWA_SETS[mp.set]?whbSysSet(ym,mp,rows):null;
+      if(!ss){o.status='未対応';return o;}
+      o.caseUnit=true;o.setParts=ss.parts;o.sys=ss;o.diffs=whbDiffs({open:it.A,inq:it.inq,outq:it.outq,end:it.bal},ss);
+      var op2=ss.open,fee2=0;for(p=0;p<3;p++){fee2+=(op2+ss.inq[p])*it.stU[p];op2=ss.end[p];}
+      o.sysFee=Math.round(fee2);
+      o.status=o.diffs.filter(function(x){return x.charAt(0)!=='※';}).length?'不一致':'一致';
+      return o;
+    }
     var s=whbSys('kashiwa',ym,mp,rows);
     if(o.caseUnit){
       var ir=whbIriOf(mp);
@@ -22609,6 +22648,7 @@ function whbOptions(wh,lineMode){
 function WhbIriCell(p){
   var o=p.row,v=us(o.item&&o.item.iri!=null?String(o.item.iri):'');
   if(!o.caseUnit||!o.item||o.item.skip)return null;
+  if(o.item.set)return o.setParts?h('div',{style:{fontSize:10,marginTop:2,color:'#975a16'}},'部材ごとの箱数の合計: '+o.setParts.map(function(x){return partLabelJP(x.k,'')+' '+fm(x.pcs)+'個÷'+x.iri+'＝'+x.cases+'箱';}).join('＋')):null;
   function save(){var n=parseFloat(v[0]);var cur=o.item.iri!=null?parseFloat(o.item.iri):null;if((isNaN(n)?null:n)===cur)return;
     var val=Object.assign({},o.item);if(n>0)val.iri=n;else delete val.iri;
     var patch={map:{}};patch.map[p.wh]={};patch.map[p.wh][o.mkey]=val;whbCfgSave(patch,p.userName,function(){});p.onChange();}
