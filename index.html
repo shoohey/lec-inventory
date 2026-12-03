@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.54（請求照合: 新柏の新様式・小物の入数換算・差戻しの打ち消し・トレーニングでも台帳を読む</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.55（請求照合: SSコネクター・アンカー穴キャップは日本製Ver.1/Ver.2の合算で照合）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -22286,9 +22286,13 @@ function whbGuessKashiwa(name,fileLine){
   var line=fileLine==='tw'?(size==='Sα'?'sa':'tw'):(/\(Ver\.2\)/.test(t)?'jp2':'jp01');
   size=size==='SSS'?'3S':(size==='Sα'?'S':size);
   /* (Ver.2) の付かない商品でも Ver.1 に在庫の枠が無いもの（XLコネクター・ハンガーパイプなど）は Ver.2 で探す */
-  return whbGuess(t,size,line,'kashiwa')||(line==='jp01'?whbGuess(t,size,'jp2','kashiwa'):null)
+  var g=whbGuess(t,size,line,'kashiwa')||(line==='jp01'?whbGuess(t,size,'jp2','kashiwa'):null)
     ||(line==='tw'?whbGuess(t,size,'sa','kashiwa'):null);/* v20.54: 台湾製の ﾍﾞｰｽ・棚・上下共通ﾎﾞｰﾄﾞ（Sα- が付かない）は Sα の在庫 */
+  /* v20.55: SSコネクター・アンカー穴キャップは日本製 Ver.1／Ver.2 の垣根が無い共通部材（2026-12-03 ユーザー）→ 日本製の合算で比べる */
+  if(g&&(line==='jp01'||line==='jp2')&&WHB_JP_SHARED[g.k])g.l='jp*';
+  return g;
 }
+var WHB_JP_SHARED={connector:1,anchorCap:1};
 /* 札幌（アイテム＋色の2列。'サイドボード' / 'S(グレー)'、'扉〈ホタ〉パステルブルー' / 'Ｓ'） */
 function whbGuessSapporo(item,color){
   var c=whbN(color),t=whbN(item)+c,m=/^(SSS|SS|XL|S|M|L)(?![A-Za-z])/.exec(c),size=m?m[1]:'';
@@ -22404,8 +22408,10 @@ var WHB_KASHIWA_CASE_YEN=40;
 function whbKashiwaIsCase(it){return Math.max.apply(null,[0].concat(it.stU||[],it.inU||[],it.outU||[]))>=WHB_KASHIWA_CASE_YEN;}
 function whbSysToCase(s,iri){
   function c(v){return v>0?Math.ceil(v/iri-1e-9):(v<0?-Math.ceil(-v/iri-1e-9):0);}
-  var o={inq:s.inq.map(c),outq:s.outq.map(c),adj:[0,0,0],refs:s.refs,open:c(s.open),end:s.end.map(c),pcs:s};
-  var prev=o.open;for(var p=0;p<3;p++){o.adj[p]=o.end[p]-(prev+o.inq[p]-o.outq[p]);prev=o.end[p];}
+  var o={inq:s.inq.map(c),outq:[0,0,0],adj:[0,0,0],refs:s.refs,open:c(s.open),end:s.end.map(c),pcs:s};
+  /* v20.55: 出庫のケース数は「ケースの数が減った分」。開けたケースから数個出しただけ（例 アンカー穴キャップ 300個入りから5個）は
+     倉庫ではケースが残るので出庫0。旧: 出庫の個数を切り上げて1ケース出庫とし ✕ になっていた（QT-2026-242） */
+  var prev=o.open;for(var p=0;p<3;p++){o.outq[p]=Math.max(0,prev+o.inq[p]-o.end[p]);o.adj[p]=o.end[p]-(prev+o.inq[p]-o.outq[p]);prev=o.end[p];}
   return o;
 }
 function whbCompareKashiwa(R,ym,rows){
