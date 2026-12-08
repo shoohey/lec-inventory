@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.62（Sαのネジの自動計算を正しい式に・請求照合は通常と春先を合わせて照合）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.63（別案の比べる画面に粗利率・同じ商談の別見積・見積書の件名も色付け）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -668,7 +668,7 @@ var ORDER_FREE_KEYS=['paid','paidAt','paidBy','paidBank','paidSheets','invSent',
   'works',/* v20.08: 春先の作業登録（作業員・外注の割り振り）も在庫に関係しない項目 */
   'agentDoc',/* v20.13: 代理店帳票の手修正 */
   'agentWithPO',/* v20.33: 代理店帳票の見積書の「発注書付にする」 */
-  'altGrp','altName','altKeep','diffBase','diffOff'];/* v20.57: 見積の別案のまとめ・見積書の色付け（在庫に関係しない） */
+  'altGrp','altName','altKeep','diffBase','diffOff','altSep'];/* v20.57: 見積の別案のまとめ・見積書の色付け（在庫に関係しない）。v20.63 altSep＝別見積 */
 function orderDiffKeys(x,y){
   x=x||{};y=y||{};var ks={};
   Object.keys(x).concat(Object.keys(y)).forEach(function(k){if(!_jsonEq(x[k],y[k]))ks[k]=1;});
@@ -10350,7 +10350,7 @@ function generateQuoteHTML(order,docType,legIndex,scope){
   }else{
     html+='<div class="qinfo" style="display:grid;grid-template-columns:3fr 2fr;gap:2px 20px;font-size:12px;margin-bottom:10px;border:1px solid #ccc;padding:6px 10px">';
     /* v18.93 修正26②: 3帳票は dv（✎手修正つきの値）、見積書は従来どおりの自動値 */
-    html+='<div><b>件名:</b> '+(dv?dv.subject:subject)+'</div>';
+    html+='<div><b>件名:</b> '+(dv?dv.subject:((altD&&altD.subj)?altSegsHtml(altD.subj):subject))+'</div>';/* v20.63: 件名も色付け */
     html+='<div><b>担当者:</b> '+(dv?dv.staff:salesP)+'</div>';
     /* v18.79 修正20②: 日付欄は案件の日付（納品書・受領書・請求書＝納品日）。見積書は出力日 */
     html+='<div><b>'+cfg.dateLabel+':</b> '+(dv?dv.date:docDateOf(order,docType))+'</div><div><b>伝票コード:</b> '+(dv?dv.slip:slipCode)+'</div>';
@@ -11332,7 +11332,7 @@ function generateExcel(order,docType){
 var ORDER_KEEP_ON_EDIT=['extraRows','rowRemarks','rowUnit','rowOrder','cfgNotes','cfgLift','deliveryTerm','deliveryPlace','validUntil',
   'rentalOffset','rentalSel','withPO','agentWithPO','shipKeep','shipLabel','shipDocMode','shipEdit','shipEdits','charterPO',
   'showRepName','repName','rowCost',
-  'altGrp','altName','altKeep','diffBase','diffOff','altSpec',/* v20.57: 見積の別案・見積書の色付け（v20.58 altSpec） */
+  'altGrp','altName','altKeep','diffBase','diffOff','altSpec','altSep',/* v20.57: 見積の別案・見積書の色付け（v20.58 altSpec・v20.63 altSep） */
   'shipper','shipNo','shipTo','shippingNotes','docEdit',
   'beforeEdit',/* v19.88: 案件修正を始める前の控え（「↩ 修正前に戻す」用） */
   'works','screwAdj','screwAdjLog','kind','agentDoc',
@@ -11457,10 +11457,15 @@ function altMembers(o){
     var da=a.date||'',db=b.date||'';if(da!==db)return da<db?-1:1;
     return altNoCmp(a.no,b.no);});
 }
+/* ===== v20.63（2026-12-08 ユーザー「QT-2026-459 と 487 のように、同じ案件でも比較ではなく単に別の見積（設置費のみ・送料のみ）を出したい場合は A案・B案とは別枠に」） =====
+   同じ商談（altGrp）の中に「別見積」（altSep=true）の枠を作る。別見積は A案・B案の記号を付けず、比べる表・見積書の色付け・比較元の対象外。
+   ほかの案が仮押さえ以降へ進んでも自動で失注にしない（自分が進んでもほかの案を失注にしない）。 */
+function altAlts(o){return altMembers(o).filter(function(x){return !x.altSep;});}
 function altLetterAt(i){return (i<26?String.fromCharCode(65+i):('Z'+(i-25)))+'案';}
 function altLetter(o){
   if(!o||!o.altGrp)return '';
-  var ms=altMembers(o),i=ms.findIndex(function(x){return x.no===o.no;});
+  if(o.altSep)return '別見積';
+  var ms=altAlts(o),i=ms.findIndex(function(x){return x.no===o.no;});
   return i<0?'':altLetterAt(i);
 }
 function altBodyLines(o){return (o&&o.lines||[]).filter(function(l){return l&&!l.isPartOnly&&!l.isFreeInput;});}
@@ -11567,8 +11572,8 @@ function altRowsDiff(rows,base){
 }
 /* 見積書の色付けの比較元。既定は同じグループのA案（自分がA案なら色付けしない） */
 function quoteDiffBaseOf(o){
-  if(!o||!o.altGrp||o.diffOff)return null;
-  var ms=altMembers(o);
+  if(!o||!o.altGrp||o.diffOff||o.altSep)return null;
+  var ms=altAlts(o);/* v20.63: 別見積は比較元にしない */
   var b=o.diffBase?ms.find(function(x){return x.no===o.diffBase;}):null;
   if(!b)b=ms[0];
   if(!b||b.no===o.no)return null;
@@ -11579,9 +11584,11 @@ function altQuoteDiff(order,rows){
   var bq;try{bq=buildQuoteRows(b);}catch(e){return null;}
   var rd=altRowsDiff(rows||[],bq.rows||[]);
   var fd=[];try{fd=altFactDiffs(order,b);}catch(e){}
-  if(!rd.any&&!fd.length)return null;
+  /* v20.63（ユーザー「見積書に色付けする際に件名も色付けの対象に（変更があれば）」）: 件名の違う部分 */
+  var sj=null;try{var s1=quoteSubjectOf(order),s0=quoteSubjectOf(b);if(s1!==s0){sj=altSegDiff(s1,s0);if(!sj.some(function(x){return x[1];}))sj=null;}}catch(e){sj=null;}
+  if(!rd.any&&!fd.length&&!sj)return null;
   var sub=0;(rows||[]).forEach(function(r){sub+=(parseInt(r&&r.amount)||0);});
-  return {base:b,rows:rd.rows,removed:rd.removed,facts:fd,subDiff:sub!==(parseInt(bq.subtotal)||0)};
+  return {base:b,rows:rd.rows,removed:rd.removed,facts:fd,subj:sj,subDiff:sub!==(parseInt(bq.subtotal)||0)};
 }
 function altEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function altDiffItems(ad){
@@ -11606,6 +11613,7 @@ function altNameHtml(r){
   if(!d.segs)return r.name;
   return d.segs.map(function(s){return s[1]?'<span class="df">'+s[0]+'</span>':s[0];}).join('');
 }
+function altSegsHtml(sg){return (sg||[]).map(function(x){return x[1]?'<span class="df">'+x[0]+'</span>':x[0];}).join('');}
 function altTdCls(r,k){return (r&&r._df&&(r._df.all||r._df[k]))?' dfc':'';}
 /* 画面プレビュー（React）用 */
 var ALT_DF_ST={background:'#FFE14D',fontWeight:700,textDecoration:'underline'};
@@ -11615,14 +11623,15 @@ function altNameEl(r){
   if(!d.segs)return r.name;
   return d.segs.map(function(s,i){return s[1]?h('span',{key:i,style:ALT_DF_ST},s[0]):h('span',{key:i},s[0]);});
 }
+function altSegsEl(sg){return (sg||[]).map(function(x,i){return x[1]?h('span',{key:i,style:ALT_DF_ST},x[0]):h('span',{key:i},x[0]);});}
 function altCellSt(r,k,st){return (r&&r._df&&(r._df.all||r._df[k]))?Object.assign({},st,{background:'#FFF3A3',fontWeight:700,textDecoration:'underline'}):st;}
 /* 1つの案が仮押さえ以降へ進んだら、同じグループの「見積作成」の案を失注にする（在庫は押さえていないので動かない）。
    失注を取り消した案（altKeep）はもう自動では失注にしない。戻り値 {lost:[番号],busy:[ほかにも進んでいる案]} */
 function altSettle(o,who){
   var res={lost:[],busy:[]};
-  if(!o||!o.altGrp||isLostOrder(o)||STATUS_FLOW.indexOf(o.status)<1)return res;
+  if(!o||!o.altGrp||o.altSep||isLostOrder(o)||STATUS_FLOW.indexOf(o.status)<1)return res;/* v20.63: 別見積は対象外 */
   ORDERS.forEach(function(x){
-    if(!x||x.no===o.no||x.altGrp!==o.altGrp)return;
+    if(!x||x.no===o.no||x.altGrp!==o.altGrp||x.altSep)return;
     if(x.status==='見積作成'&&!x.altKeep){
       x.lostFrom='見積作成';x.status=STATUS_LOST;x.lostAt=td2();x.lostBy=who||'';x.lostReason='別案採用（'+o.no+'）';
       res.lost.push(x.no);
@@ -11688,10 +11697,10 @@ function altJoin(nos){
 function altLeave(o){
   if(!o||!o.altGrp)return [];
   var rest=altMembers(o).filter(function(x){return x.no!==o.no;});
-  ['altGrp','altName','diffBase','diffOff','altKeep'].forEach(function(k){delete o[k];});
+  ['altGrp','altName','diffBase','diffOff','altKeep','altSep'].forEach(function(k){delete o[k];});
   var ch=[o];
   rest.forEach(function(x){if(x.diffBase===o.no){delete x.diffBase;if(ch.indexOf(x)<0)ch.push(x);}});
-  if(rest.length===1){['altGrp','altName','diffBase','diffOff','altKeep'].forEach(function(k){delete rest[0][k];});if(ch.indexOf(rest[0])<0)ch.push(rest[0]);}
+  if(rest.length===1){['altGrp','altName','diffBase','diffOff','altKeep','altSep'].forEach(function(k){delete rest[0][k];});if(ch.indexOf(rest[0])<0)ch.push(rest[0]);}
   return ch;
 }
 /* 案件管理の一覧: 同じグループの案を1行にまとめる（代表＝一覧の並びで最初の案。開くと残りの案を下に並べる） */
@@ -11709,12 +11718,19 @@ function altGroupView(fl,open){
   });
   return out;
 }
+/* v20.63: 比べる画面の粗利（案件管理の原価欄 orderCostInfo と同じ。本体・単品パーツだけ） */
+function altGpText(o){
+  var ci=null;try{ci=orderCostInfo(o);}catch(e){}
+  if(!ci)return '−';
+  if(!ci.has)return '原価未設定';
+  return '¥'+fm(ci.gp)+(ci.rate!=null?'（'+ci.rate+'%）':'')+(ci.ok?'':' ⚠原価未入力あり');
+}
 /* 別案をまとめる・比べる画面（案件管理） */
 function AltCompareModal(p){
   var tick=us(0),pick=us({});
   var o0=ORDERS.find(function(x){return x.no===p.no;});
   if(!o0)return null;
-  var ms=altMembers(o0);
+  var allM=altMembers(o0),ms=allM.filter(function(x){return !x.altSep;}),seps=allM.filter(function(x){return x.altSep;});/* v20.63: 別見積は表に入れず下に別枠 */
   var cust=CUSTS.find(function(c){return c.id===o0.cid;});
   function changed(list,msg){
     if(!list.length)return;
@@ -11739,15 +11755,24 @@ function AltCompareModal(p){
   defs.push({label:'値引き',vals:facts.map(function(f){return f.disc?'¥'+fm(f.disc):'なし';})});
   defs.push({label:'合計（税抜）',vals:facts.map(function(f){return '¥'+fm(f.sub);}),bold:true});
   defs.push({label:'合計（税込）',vals:facts.map(function(f){return '¥'+fm(f.total);}),bold:true});
+  /* v20.63（ユーザー「比べる画面に各見積の粗利率も」）: 案件管理の原価欄と同じ値（本体・単品パーツだけ。工事費などは除く） */
+  defs.push({label:'粗利（粗利率）',vals:ms.map(altGpText),noDiff:true,gp:true});
   var thS={padding:'4px 6px',border:'1px solid var(--g200)',background:'#f5f7fa',fontSize:10,textAlign:'left',verticalAlign:'top'};
   var tdS={padding:'4px 6px',border:'1px solid var(--g200)',fontSize:11,verticalAlign:'top'};
-  var inGrp={};ms.forEach(function(x){inGrp[x.no]=1;});
+  var inGrp={};allM.forEach(function(x){inGrp[x.no]=1;});
+  function setSep(o,on){
+    var ch=[o];
+    if(on){o.altSep=true;delete o.diffBase;delete o.diffOff;ms.forEach(function(x){if(x.diffBase===o.no){delete x.diffBase;if(ch.indexOf(x)<0)ch.push(x);}});}
+    else delete o.altSep;
+    changed(ch,on?'別見積にする':'別案に戻す');
+    p.toast(o.no+(on?' を別見積にしました（比べる表・見積書の色付け・自動の失注の対象外）':' を別案に戻しました'));
+  }
   var cands=ORDERS.filter(function(x){return x&&x.cid===o0.cid&&!inGrp[x.no]&&x.kind!=='transfer';}).sort(function(a,b){return altNoCmp(b.no,a.no);});
   var nPick=Object.keys(pick[0]).filter(function(k){return pick[0][k];}).length;
   return h(Modal,{show:true,title:'🔍 別案（同じ商談の見積違い） — '+(cust?cust.name:o0.cid),w:1000,onClose:p.onClose,
       footer:h('button',{className:'btn btn-ol',onClick:p.onClose},'閉じる')},
     h('div',{style:{padding:10},'data-altcmp':o0.altGrp||o0.no},
-      ms.length<2?h('div',{style:{fontSize:11,color:'var(--g500)',marginBottom:8}},'この案件はまだ別案にまとめていません。下の一覧から同じ商談の見積を選んで「別案にまとめる」を押してください。')
+      allM.length<2?h('div',{style:{fontSize:11,color:'var(--g500)',marginBottom:8}},'この案件はまだ別案にまとめていません。下の一覧から同じ商談の見積を選んで「別案にまとめる」を押してください。')
       :h('div',{style:{fontSize:10,color:'var(--g500)',marginBottom:6}},'A案と違う欄を黄色にしています。1つの案を仮押さえ以降へ進めると、ほかの「見積作成」の案は自動で失注（別案採用）になります。A案・B案の表記は画面だけで、見積書には出ません。'),
       h('div',{style:{overflowX:'auto'}},h('table',{style:{borderCollapse:'collapse',width:'100%'}},
         h('thead',null,h('tr',null,h('th',{style:Object.assign({},thS,{width:110})},''),
@@ -11770,7 +11795,8 @@ function AltCompareModal(p){
                   h('option',{value:'off'},'色付けしない'))):null,
               h('div',{style:{marginTop:3,display:'flex',gap:3,flexWrap:'wrap'}},
                 h('button',{className:'btn btn-xs btn-gn',onClick:function(){var q=generateQuoteHTML(o,'quote');if(!openPrintWindow(q.html))p.toast('ポップアップを許可してください');}},'見積書'),
-                ms.length>1?h('button',{className:'btn btn-xs btn-ol','data-altleave':o.no,title:'この案件を別案のグループから外します（案件はそのまま残ります）',onClick:function(){
+                allM.length>1?h('button',{className:'btn btn-xs btn-ol','data-altsep':o.no,title:'比較ではなく、同じ商談の追加の見積（設置費のみ・送料のみなど）にします。A案・B案の記号・比べる表・見積書の色付け・自動の失注の対象から外れます',onClick:function(){setSep(o,true);}},'📎 別見積にする'):null,
+                allM.length>1?h('button',{className:'btn btn-xs btn-ol','data-altleave':o.no,title:'この案件を別案のグループから外します（案件はそのまま残ります）',onClick:function(){
                   if(!confirm(o.no+' を別案のグループから外します。\n案件そのものは消えません。よろしいですか？'))return;
                   changed(altLeave(o),'別案から外す');
                 }},'外す'):null));
@@ -11778,13 +11804,32 @@ function AltCompareModal(p){
         h('tbody',null,defs.map(function(d,ri){
           return h('tr',{key:ri},h('td',{style:Object.assign({},thS,{fontWeight:700})},d.label),
             d.vals.map(function(v,ci){
-              var diff=ci>0&&v!==d.vals[0];
-              return h('td',{key:ci,'data-altdiff':diff?'1':'0',style:Object.assign({},tdS,d.small?{fontSize:9}:{},d.bold?{fontWeight:800}:{},diff?{background:'#FFF3A3',fontWeight:800}:{})},v);
+              var diff=!d.noDiff&&ci>0&&v!==d.vals[0];
+              return h('td',{key:ci,'data-altdiff':diff?'1':'0','data-altgp':d.gp?ms[ci].no:null,style:Object.assign({},tdS,d.small?{fontSize:9}:{},d.bold?{fontWeight:800}:{},d.gp?{fontWeight:700,color:'#276749',background:'#F0FFF4'}:{},diff?{background:'#FFF3A3',fontWeight:800}:{})},v);
             }));
         }))
       )),
+      seps.length?h('div',{'data-altseps':'1',style:{marginTop:12,border:'1px solid #CBD5E0',borderRadius:6,padding:'6px 8px',background:'#F8FAFC'}},
+        h('div',{style:{fontSize:11,fontWeight:700,color:'#1e3a5f',marginBottom:2}},'📎 別見積（同じ商談の追加の見積。比べない） '+seps.length+'件'),
+        h('div',{style:{fontSize:9,color:'var(--g500)',marginBottom:4}},'設置費のみ・送料のみなどの見積です。A案・B案とは別枠で、見積書の色付けはしません。ほかの案を仮押さえにしても失注になりません。'),
+        seps.map(function(x){
+          var f;try{f=altOrderFacts(x);}catch(e){f={sub:0};}
+          return h('div',{key:x.no,'data-altsep-row':x.no,style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',padding:'3px 0',borderTop:'1px solid var(--g100)',fontSize:10}},
+            h('b',{style:{width:96}},x.no),
+            h('span',{className:'bg '+(STATUS_CLS[x.status]||'bg-b')},stLabel(x.status)),
+            x.lostReason?h('span',{style:{fontSize:8,color:'#c53030'}},x.lostReason):null,
+            h('span',{style:{flex:1,minWidth:140}},quoteSubjectOf(x)),
+            h('span',{style:{fontWeight:700}},'税抜 ¥'+fm(f.sub)),
+            h('span',{style:{color:'#276749',fontWeight:700}},'粗利 '+altGpText(x)),
+            h('button',{className:'btn btn-xs btn-gn',onClick:function(){var q=generateQuoteHTML(x,'quote');if(!openPrintWindow(q.html))p.toast('ポップアップを許可してください');}},'見積書'),
+            h('button',{className:'btn btn-xs btn-ol','data-altunsep':x.no,title:'A案・B案の比較に戻します',onClick:function(){setSep(x,false);}},'別案に戻す'),
+            h('button',{className:'btn btn-xs btn-ol','data-altleave':x.no,title:'この案件を同じ商談のまとまりから外します（案件はそのまま残ります）',onClick:function(){
+              if(!confirm(x.no+' を同じ商談のまとまりから外します。\n案件そのものは消えません。よろしいですか？'))return;
+              changed(altLeave(x),'別案から外す');
+            }},'外す'));
+        })):null,
       h('div',{style:{marginTop:12,borderTop:'1px solid var(--g200)',paddingTop:8}},
-        h('div',{style:{fontSize:11,fontWeight:700,color:'#1e3a5f',marginBottom:4}},'🔗 同じ顧客のほかの見積をこの商談の別案にまとめる'),
+        h('div',{style:{fontSize:11,fontWeight:700,color:'#1e3a5f',marginBottom:4}},'🔗 同じ顧客のほかの見積をこの商談の別案（または別見積）にまとめる'),
         cands.length?h('div',{style:{maxHeight:200,overflowY:'auto',border:'1px solid var(--g200)',borderRadius:6}},
           cands.map(function(x){
             var f;try{f=altOrderFacts(x);}catch(e){f={sub:0};}
@@ -11804,7 +11849,16 @@ function AltCompareModal(p){
           pick[1]({});
           changed(ch,'別案にまとめる');
           p.toast(ch.length?('別案にまとめました（'+altMembers(o0).length+'案）'):'まとめる案件がありません');
-        }},'🔗 選んだ見積を別案にまとめる（'+nPick+'件）'):null
+        }},'🔗 選んだ見積を別案にまとめる（'+nPick+'件）'):null,
+        cands.length?h('button',{className:'btn btn-sm btn-ol',style:{marginTop:6,marginLeft:6,fontWeight:700},disabled:!nPick,'data-altjoin-sep':'1',title:'設置費のみ・送料のみなど、比べない追加の見積として同じ商談にまとめます',onClick:function(){
+          var picked=Object.keys(pick[0]).filter(function(k){return pick[0][k];});
+          var ch=altJoin([o0.no].concat(picked));
+          picked.forEach(function(no){var x=ORDERS.find(function(y){return y.no===no;});if(!x||!x.altGrp)return;
+            x.altSep=true;delete x.diffBase;delete x.diffOff;if(ch.indexOf(x)<0)ch.push(x);});
+          pick[1]({});
+          changed(ch,'別見積としてまとめる');
+          p.toast(picked.length?('別見積としてまとめました（'+picked.join('・')+'）'):'まとめる案件がありません');
+        }},'📎 選んだ見積を別見積としてまとめる（'+nPick+'件）'):null
       )
     ));
 }
@@ -14469,9 +14523,17 @@ function InvPage(p){
     if(!cands.length)return;
     var c0=cands[0];
     var lst=cands.slice(0,5).map(function(x){return '　'+x.no+(x.altGrp?'（'+altLetter(x)+'）':'')+'　'+quoteSubjectOf(x);}).join('\n')+(cands.length>5?'\n　…ほか'+(cands.length-5)+'件':'');
-    if(!confirm('この顧客'+(eu?'（納品先 '+eu+'）':'')+'には見積作成中の案件があります。\n'+lst+'\n\nこれから作る見積を '+c0.no+(c0.altGrp?' のグループ':'')+' と同じ商談の「別案」としてまとめますか？\n\n［OK］別案としてまとめる（案件管理で1行にまとまり、見積書は違う所に色が付きます）\n［キャンセル］別の案件として作る'))return;
+    /* v20.63: 「別案」（比べる）・「別見積」（設置費のみ・送料のみなど比べない）・別の案件 の3通り。
+       本体の明細が無い見積（工事費・送料だけなど）は先に別見積かを聞く */
+    var head='この顧客'+(eu?'（納品先 '+eu+'）':'')+'には見積作成中の案件があります。\n'+lst+'\n\n';
+    var qAlt=function(){return confirm(head+'これから作る見積を '+c0.no+(c0.altGrp?' のグループ':'')+' と同じ商談の「別案」（A案・B案で比べる見積違い）としてまとめますか？\n\n［OK］別案としてまとめる（案件管理で1行にまとまり、見積書は違う所に色が付きます）\n［キャンセル］別見積にするか・別の案件にするかを次に聞きます');};
+    var qSep=function(){return confirm(head+'これから作る見積を '+c0.no+(c0.altGrp?' のグループ':'')+' と同じ商談の「別見積」（設置費のみ・送料のみなど、比べない追加の見積）としてまとめますか？\n\n［OK］別見積としてまとめる（案件管理で同じ行にまとまります。色付けはせず、ほかの案が仮押さえになっても失注になりません）\n［キャンセル］'+(noBody?'別案にするか・別の案件にするかを次に聞きます':'別の案件として作る'));};
+    var noBody=!altBodyLines(order).length,sep=false;
+    if(noBody){if(qSep())sep=true;else if(!qAlt())return;}
+    else{if(!qAlt()){if(qSep())sep=true;else return;}}
     if(!c0.altGrp)c0.altGrp=c0.no;
     order.altGrp=c0.altGrp;
+    if(sep){order.altSep=true;return;}
     /* v20.58: コピー再発注から作ったときはコピー元の明細の中身を控える */
     var rs2=repeatSrcR.current&&repeatSrcR.current.src;
     order.altSpec=rs2&&rs2.cid===order.cid?altSpecOf(rs2):altSpecOf(order);
@@ -16574,8 +16636,8 @@ function InvPage(p){
         h('button',{className:'btn btn-ol',onClick:function(){showQuote[1](false);}},'閉じる'),
         /* v20.57: 別案の見積書の色付け（比較元を選ぶ） */
         (function(){
-          var qo=quoteOrder[0];if(!qo.altGrp)return null;
-          var ms=altMembers(qo);if(ms.length<2)return null;
+          var qo=quoteOrder[0];if(!qo.altGrp||qo.altSep)return null;/* v20.63: 別見積は色付けしない */
+          var ms=altAlts(qo);if(ms.length<2)return null;
           var cur=qo.diffOff?'off':((qo.diffBase&&ms.some(function(x){return x.no===qo.diffBase;}))?qo.diffBase:'');
           return h('label',{style:{fontSize:10,fontWeight:700,color:'#7A5B00'},title:'選んだ案と違う所に色を付け、表の上に「主な違い」を出します（顧客に渡す見積書にも出ます）'},'別案 '+altLetter(qo)+'　見積書の色付け: ',
             h('select',{className:'inp','data-altbase-q':'1',style:{fontSize:10},value:cur,onChange:function(e){
@@ -16827,7 +16889,7 @@ function QuotePreview(p){
       ):h('div',{style:{display:'grid',gridTemplateColumns:'3fr 2fr',gap:'2px 16px',fontSize:11,border:'1px solid #ccc',padding:'6px 10px',marginBottom:10}},
         [
           /* v18.93 修正26②: 3帳票は dvP（✎手修正つきの値）、見積書は従来どおりの自動値 */
-          h('div',{key:'q1'},h('b',null,'件名: '),dvP?dvP.subject:subject),
+          h('div',{key:'q1','data-altsubj':(altDP&&altDP.subj)?'1':null},h('b',null,'件名: '),dvP?dvP.subject:((altDP&&altDP.subj)?altSegsEl(altDP.subj):subject)),/* v20.63 */
           h('div',{key:'q2'},h('b',null,'担当者: '),dvP?dvP.staff:salesP2),
           h('div',{key:'q3'},h('b',null,cfg.dateLabel+': '),dvP?dvP.date:docDateOf(o,dt)),
           h('div',{key:'q4'},h('b',null,'伝票コード: '),dvP?dvP.slip:slipCode),
@@ -18131,7 +18193,7 @@ function OrdersPage(p){
     var ms=altMembers(o);if(ms.length<2)return null;
     var open=!!altOpen[0][o.altGrp];
     return h('div',{'data-altcell':o.no,style:{marginTop:2,maxWidth:170}},
-      h('div',{style:{fontSize:9,fontWeight:800,color:'#7A5B00',lineHeight:1.35}},(av.child?'└ ':'')+altLetter(o)+' '+altNameOf(o)),
+      h('div',{style:{fontSize:9,fontWeight:800,color:o.altSep?'#2C5282':'#7A5B00',lineHeight:1.35}},(av.child?'└ ':'')+(o.altSep?'📎 別見積 '+quoteSubjectOf(o):altLetter(o)+' '+altNameOf(o))),
       av.head?h('div',{style:{display:'flex',gap:2,marginTop:2,flexWrap:'wrap',alignItems:'center'}},
         av.n>1?h('button',{className:'btn btn-xs '+(open?'btn-nv':'btn-ol'),'data-alttoggle':o.altGrp,style:{fontSize:8,padding:'1px 5px'},onClick:function(){var m=Object.assign({},altOpen[0]);m[o.altGrp]=!open;altOpen[1](m);}},open?'▼ 閉じる':'▶ 別案 '+(av.n-1)+'件'):null,
         h('button',{className:'btn btn-xs btn-ol','data-altcmp-btn':o.no,style:{fontSize:8,padding:'1px 5px'},onClick:function(){altCmp[1](o.no);}},'🔍 比べる'),
