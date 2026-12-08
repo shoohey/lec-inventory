@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.58（別案で鍵などを変えた明細は単価マスタの金額に）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.59（見積書の「※色付きの箇所は…」を下の罫線と備考の間へ）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -10383,7 +10383,6 @@ function generateQuoteHTML(order,docType,legIndex,scope){
     });
     for(var i=0;i<Math.max(0,6-rows.length);i++)html+='<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>';
   }else{
-    if(altD)html+=altDiffNoteHtml(altD);/* v20.57: 主な違い */
     html+='<table class="qtbl"><thead><tr><th style="width:76px">商品コード</th><th>商品名称</th><th style="width:42px">数量</th><th style="width:36px">単位</th><th style="width:68px">単価</th><th style="width:78px">金額</th><th>備考</th></tr></thead><tbody>';
     rows.forEach(function(r){
       if(r.configNote){html+='<tr class="cfg-row cfg-pre'+(r._df&&(r._df.cfg||r._df.all)?' dfr':'')+'"><td></td><td colspan="6">'+r.configNote+'</td></tr>';}/* cfg-pre/cfg-post: ページを分けるとき本体行と離さない（v18.99） */
@@ -10445,9 +10444,13 @@ function generateQuoteHTML(order,docType,legIndex,scope){
   var notesAbove=notesBeforePO||docType==='invoice';
   /* v19.75: 請求書・納品書・物品受領書は ✎ 記載内容で直した備考（dv.notes。空欄なら見積書の備考） */
   var docNotes=dv?dv.notes:order.notes;
+  /* v20.59（2026-12-08 ユーザー「※色付きの箇所は…は下段の備考欄と罫線の間に」）: 主な違いは備考のすぐ上。
+     発注書付の見積書は備考が罫線の上に出るので、その備考の上 */
+  if(altD&&notesAbove)html+='<div style="margin-top:10px">'+altDiffNoteHtml(altD)+'</div>';
   if(notesAbove&&docNotes)html+='<div class="qnotes" style="margin-top:10px">'+notesBoxHTML(docNotes)+'</div>';
   if(docType==='quote'&&order.withPO)html+=purchaseOrderHTML(order,total);
   html+='<div class="qfoot" style="margin-top:16px;font-size:11px;color:#444;line-height:2;border-top:1px solid #ccc;padding-top:8px">';
+  if(altD&&!notesAbove)html+=altDiffNoteHtml(altD);/* v20.59: 罫線の下・備考の上 */
   /* ===== v19.22 修正32①（v19.23 再修正）: 入金確認済みの一括印刷のときだけ、請求書の右下に赤字で「入金確認済／入金日」 =====
      ★再修正「赤字になってない」:
      　① v19.22 は文末の欄の★さらに下に足していたため、紙いっぱいの請求書では赤字だけが2枚目に送られていた
@@ -11583,7 +11586,7 @@ function altDiffItems(ad){
 var ALT_DF_CSS='.df{background:#FFE14D;font-weight:700;text-decoration:underline;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
   +'td.dfc{background:#FFF3A3;font-weight:700;text-decoration:underline;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
   +'tr.dfr td{background:#FFF3A3;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-  +'.dfnote{font-size:10.5px;line-height:1.6;border:1px solid #E5B800;background:#FFFBEA;padding:4px 8px;margin:6px 0 2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  +'.dfnote{font-size:10.5px;line-height:1.6;border:1px solid #E5B800;background:#FFFBEA;padding:4px 8px;margin:2px 0 6px;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
   +'.trow.dft{background:#FFF3A3;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
 function altDiffNoteHtml(ad){
   if(!ad)return '';
@@ -16734,6 +16737,9 @@ function QuotePreview(p){
   var altDP=(dt==='quote'&&invSheetP==null)?altQuoteDiff(o,rows):null;/* v20.57: 別案の色付け（印刷用HTMLと同じ） */
   if(altDP)rows=altDP.rows;
   var altDPit=altDP?altDiffItems(altDP):[];
+  /* v20.59: 主な違いは下の罫線と備考の間（印刷用HTMLと同じ） */
+  var altNoteEl=altDP?h('div',{'data-altnote':'1',style:{fontSize:10.5,lineHeight:1.6,border:'1px solid #E5B800',background:'#FFFBEA',padding:'4px 8px',margin:'2px 0 6px',color:'#222'}},
+    '※',h('span',{style:ALT_DF_ST},'色付きの箇所'),'は、お見積No. '+altDP.base.no+' との相違点です。',altDPit.length?h('br'):null,altDPit.length?'主な違い：'+altDPit.join('／'):null):null;
   var subject=quoteSubjectOf(o);
   var payTerms2=payTermsDisp(o.paymentTerms||'前払い（銀行振り込み）');/* v20.29 */
   var salesP2=orderSalesPersonRaw(o,cust)||'齋藤 勝';/* v18.97 修正27④ */
@@ -16858,8 +16864,7 @@ function QuotePreview(p){
             return els;
           })))
         ):
-        h('div',null,altDP?h('div',{'data-altnote':'1',style:{fontSize:10.5,lineHeight:1.6,border:'1px solid #E5B800',background:'#FFFBEA',padding:'4px 8px',margin:'6px 0 2px'}},
-          '※',h('span',{style:ALT_DF_ST},'色付きの箇所'),'は、お見積No. '+altDP.base.no+' との相違点です。',altDPit.length?h('br'):null,altDPit.length?'主な違い：'+altDPit.join('／'):null):null,
+        h('div',null,
         h('table',{style:{width:'100%',borderCollapse:'collapse',margin:'8px 0'}},
           h('thead',null,h('tr',null,
             h('th',{style:Object.assign({},cs,{background:'#f0f0f0',fontWeight:600,width:76})},'商品コード'),
@@ -16931,6 +16936,7 @@ function QuotePreview(p){
       /* ===== v18.99 修正28の再修正: 発注書付の見積書は「見積内容 → 備考 → 発注書」の順（印刷用HTMLと同じ） =====
          v18.99 では印刷用HTMLだけ直し、この画面プレビューは備考が発注書の下のままだった（ユーザー指摘「直ってない」）。 */
       /* v19.05 口頭依頼: 請求書の備考も★上部線より上（下の枠の外）へ。印刷用HTMLの notesAbove と同じ条件にすること */
+      (altNoteEl&&o.withPO)?h('div',{style:{marginTop:10}},altNoteEl):null,/* v20.59 */
       (((dt==='quote'&&o.withPO)||dt==='invoice')&&(dvP?dvP.notes:o.notes))?h('div',{className:'qp-notes-before-po',style:{marginTop:10}},previewNotesBox(dvP?dvP.notes:o.notes)):null,
       /* ===== v18.79 修正20③: 発注書付にチェックが入っている案件はプレビューにも発注書欄を出す ===== */
       (dt==='quote'&&o.withPO)?h('div',{style:{marginTop:18,borderTop:'2px dashed #999',paddingTop:10}},
@@ -16971,6 +16977,7 @@ function QuotePreview(p){
         /* v18.37 修正箇所2⑦: 見積書下部の 支払条件・有効期限・振込先 は削除（上部の欄には残る） */
         dt==='delivery'?h('div',null,'上記の通り納品致しましたのでご査収ください。'):null,
         /* v18.37 修正箇所2⑥: 全体備考は入力内容と連動し、改行のまま箇条書き表示（記載場所は従来と同一） */
+        (altNoteEl&&!o.withPO)?altNoteEl:null,/* v20.59: 罫線の下・備考の上 */
         ((dvP?dvP.notes:o.notes)&&!((dt==='quote'&&o.withPO)||dt==='invoice'))?previewNotesBox(dvP?dvP.notes:o.notes):null/* 発注書付の見積書と請求書は上に出している（v19.05） */
       )
     )
