@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<title>【在庫管理システム】12月8日の更新のお知らせ（v20.57）</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f7fa;--tx:#1a1a2e;--tx2:#4a5568;--ac:#1e3a5f;
+  --ok:#276749;--wn:#975a16;--er:#c53030;--bd:#e2e8f0;
+  --wnbg:#fffaf0;--erbg:#fff5f5;--okbg:#f0fff4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:'Noto Sans JP',system-ui,sans-serif;font-weight:400;
+  font-size:16px;line-height:1.9;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 72px}
+
+/* ===== ヘッダー ===== */
+header{background:var(--ac);color:#fff;padding:36px 0 30px;margin-bottom:34px}
+header .wrap{padding-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;opacity:.82;margin:0 0 10px}
+h1{font-size:28px;line-height:1.45;font-weight:900;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;opacity:.95}
+.badge{
+  font-family:Inter,'Noto Sans JP',sans-serif;font-weight:800;font-size:14px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 13px;letter-spacing:.02em;
+}
+
+/* ===== 導入 ===== */
+.lead{font-size:16px;margin:0 0 26px}
+.lead p{margin:0 0 12px}
+.note{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:14px 18px;font-size:14px;color:var(--tx2);margin:0 0 30px;line-height:1.85;
+}
+.note b{color:var(--tx)}
+
+/* ===== 目次 ===== */
+nav.toc{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:18px 22px;margin:0 0 40px;box-shadow:0 4px 16px rgba(0,0,0,.06);
+}
+nav.toc h2{font-size:12px;letter-spacing:.14em;color:var(--ac);font-weight:700;margin:0 0 10px}
+nav.toc ol{margin:0;padding-left:1.35em}
+nav.toc li{font-size:14px;line-height:1.95}
+nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{color:var(--ac);border-bottom-color:var(--bd)}
+nav.toc .tag{font-size:11px;font-weight:700;color:var(--er);margin-left:6px}
+
+/* ===== セクション ===== */
+h2.sec{
+  font-size:13px;letter-spacing:.14em;font-weight:700;color:var(--ac);
+  margin:44px 0 16px;padding-bottom:9px;border-bottom:2px solid var(--ac);
+}
+.item{
+  border:1px solid var(--bd);border-radius:8px;background:var(--bg);
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:22px 24px;margin:0 0 18px;scroll-margin-top:18px;
+}
+.item.key{border-left:5px solid var(--er)}
+h3{font-size:18px;line-height:1.55;font-weight:700;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h3 .n{
+  font-family:Inter,sans-serif;font-weight:800;font-size:20px;color:var(--ac);
+  min-width:1.4em;
+}
+.pill{
+  font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;
+  padding:2px 8px;line-height:1.7;white-space:nowrap;
+}
+.pill.imp{background:var(--erbg);color:var(--er);border:1px solid #f5c6c0}
+.pill.fix{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.pill.add{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.item p{margin:10px 0 0}
+.item ul{margin:10px 0 0;padding-left:1.3em}
+.item li{margin:4px 0}
+.item li::marker{color:var(--ac)}
+.sub{font-size:14px;color:var(--tx2)}
+
+/* 変更前後 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+.ba>div{border:1px solid var(--bd);border-radius:8px;padding:14px 16px;background:var(--bg2);font-size:14px;line-height:1.85}
+.ba .now{background:#f3f7fc;border-color:#c9d9ea}
+.ba h4{font-size:11px;letter-spacing:.1em;font-weight:700;margin:0 0 8px;color:var(--tx2)}
+.ba .now h4{color:var(--ac)}
+.ba .step{margin:0 0 6px}
+.ba .step:last-child{margin-bottom:0}
+.arw{color:var(--ac);font-weight:700}
+
+/* 操作手順 */
+.how{
+  background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--ac);
+  border-radius:0 8px 8px 0;padding:12px 16px;margin:14px 0 0;font-size:14px;line-height:1.85;
+}
+.how b{color:var(--ac);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+kbd{
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;
+  background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;
+}
+.warnbox{
+  background:var(--wnbg);border:1px solid #f0d9a8;border-radius:8px;
+  padding:12px 16px;margin:14px 0 0;font-size:14px;color:#6b3f0a;line-height:1.85;
+}
+.ex{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:12px 16px;margin:12px 0 0;font-size:14px;line-height:1.9;
+}
+.ex .lbl{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--tx2);display:block;margin-bottom:4px}
+.ex s{color:#94a3b8;text-decoration-thickness:1px}
+.ex strong{color:var(--ac)}
+
+/* ===== フッター ===== */
+.foot{
+  margin-top:48px;padding-top:24px;border-top:1px solid var(--bd);
+  font-size:14px;color:var(--tx2);line-height:1.9;
+}
+.foot a{color:var(--ac)}
+details.chat{
+  margin-top:28px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);
+}
+details.chat summary{
+  cursor:pointer;padding:12px 18px;font-size:13px;font-weight:700;color:var(--ac);list-style:none;
+}
+details.chat summary::-webkit-details-marker{display:none}
+details.chat summary::before{content:'▶ ';font-size:10px}
+details.chat[open] summary::before{content:'▼ '}
+details.chat .body{padding:0 18px 18px}
+details.chat textarea{
+  width:100%;height:230px;font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.85;
+  border:1px solid var(--bd);border-radius:6px;padding:12px;background:#fff;color:var(--tx);resize:vertical;
+}
+.copy{
+  margin-top:10px;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
+  background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer;
+}
+.copy:hover{background:#2a4f7a}
+
+@media (max-width:640px){
+  body{font-size:15px}
+  header{padding:28px 0 24px}
+  h1{font-size:22px}
+  h3{font-size:16px}
+  .item{padding:18px 16px}
+  .ba{grid-template-columns:1fr}
+  nav.toc{padding:16px 18px}
+}
+@media print{
+  header{background:#fff;color:var(--tx);border-bottom:2px solid var(--ac)}
+  .badge{border-color:var(--bd);background:var(--bg2);color:var(--ac)}
+  .item{box-shadow:none;break-inside:avoid}
+  nav.toc,details.chat{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">LEC 在庫管理・見積システム</p>
+    <h1>同じ商談の見積違いを「別案」としてまとめられるようになりました<br>見積書には前の案との違いに色が付きます</h1>
+    <div class="meta">
+      <span class="badge">v20.57</span>
+      <span>2026年12月8日 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="lead">
+    <p>各位</p>
+    <p>在庫管理システムを更新しました（12月8日の更新分 v20.57）。<b>1つのお客様に内容違いの見積（常設／パーソナル、鍵の種類、台数など）を何通りも出すとき、「別案」として1つにまとめられるようにしました。</b>案件管理が同じお客様の見積違いで埋まらなくなり、お客様に渡す見積書では前の案と違う所に色が付きます。</p>
+    <p>見積を作る方は<b>すべて</b>ご確認ください。</p>
+  </div>
+
+  <p class="note">
+    画面右上のバージョン表示が <b>v20.57</b> になっていない場合は、ページを再読み込み（F5）してください。<br>
+    <b>開いたままの画面も、必ず一度再読み込みしてください。</b><br>
+    システムはこちら → <a href="./" style="color:var(--ac)">在庫管理システムを開く</a>
+  </p>
+
+  <nav class="toc">
+    <h2>もくじ</h2>
+    <ol>
+      <li><a href="#s1">「➕ 別案」で同じ商談の見積違いを作る</a><span class="tag">重要</span></li>
+      <li><a href="#s2">案件管理では別案が1行にまとまる・🔍 比べる</a></li>
+      <li><a href="#s3">見積書は前の案と違う所に色が付く（お客様に渡す見積書にも出ます）</a><span class="tag">重要</span></li>
+      <li><a href="#s4">1つの案を仮押さえにすると、ほかの案は自動で失注</a><span class="tag">重要</span></li>
+      <li><a href="#s5">今までに作った見積も別案にまとめられる</a></li>
+    </ol>
+  </nav>
+
+  <h2 class="sec">見積の別案</h2>
+
+  <section class="item key" id="s1">
+    <h3><span class="n">1</span><span>「➕ 別案」で同じ商談の見積違いを作る<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <div class="ba">
+      <div><h4>これまで</h4><p class="step">見積違いを作るたびに別々の案件になり、案件管理でどれがどれか分からなかった</p></div>
+      <div class="now"><h4>これから</h4><p class="step">「➕ 別案」から作ると<b>同じ商談の別案</b>（A案・B案…）としてまとまる</p></div>
+    </div>
+    <div class="how"><b>操作</b>案件管理で元の見積の行の <kbd>➕ 別案</kbd>（「🔁 コピー再発注」の右）→ 在庫確認・見積に内容が入るので、常設／パーソナル・鍵・台数などを変える → <kbd>見積書のみ作成</kbd> などで保存</div>
+    <ul>
+      <li>見積番号は今までどおり新しい番号（QT-2026-…）が付きます。</li>
+      <li>別案を作っている間は、画面の上に「➕ 別案を作成中」と出ます。別案にしないときは「別案にしない」を押してください。</li>
+      <li>「➕ 別案」を使わずに見積を作ったときも、<b>同じお客様（同じ納品先）に見積作成の案件があれば「別案としてまとめますか？」と聞きます</b>。同じ商談なら［OK］、別の商談なら［キャンセル］を押してください。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s2">
+    <h3><span class="n">2</span><span>案件管理では別案が1行にまとまる<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <ul>
+      <li>案件番号の下に「<b>A案 Mサイズ・パーソナル・ダイヤル錠・30台</b>」のように、どの案か・中身が出ます。A案・B案…は作った順です。</li>
+      <li><kbd>▶ 別案 2件</kbd> を押すと、残りの案が下に開きます。</li>
+      <li><kbd>🔍 比べる</kbd> を押すと、各案を横に並べた表（タイプ・鍵・扉色・台数・送料・値引き・合計など）が出ます。<b>A案と違う欄が黄色</b>になります。この画面で案名を付けたり、グループから外したりできます。</li>
+      <li>A案・B案の表記は画面だけで、見積書には出ません。</li>
+    </ul>
+  </section>
+
+  <section class="item key" id="s3">
+    <h3><span class="n">3</span><span>見積書は前の案と違う所に色が付く<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <p>別案の見積書は、<b>A案と違う箇所に黄色・太字・下線</b>が付きます。<b>お客様に渡す見積書にも出ます</b>（白黒で印刷しても太字・下線で分かります）。</p>
+    <ul>
+      <li>色が付くのは、品名の違う所（例「パーソナル」「シリンダー錠」）、数量・単価・金額、構成表記、合計です。</li>
+      <li>明細の上に「※色付きの箇所は、お見積No. QT-2026-○○○ との相違点です。主な違い：タイプ 常設→パーソナル／鍵 ダイヤル錠→シリンダー錠」と1行入ります。</li>
+      <li>A案の見積書には色は付きません。請求書・納品書などの帳票、代理店帳票にも付きません。</li>
+    </ul>
+    <div class="how"><b>比べる相手を変える・色を付けない</b>見積書作成画面の下の「見積書の色付け」で、A案以外の案と比べる／色付けしない を選べます（案件管理の 🔍 比べる からも選べます）</div>
+  </section>
+
+  <section class="item key" id="s4">
+    <h3><span class="n">4</span><span>1つの案を仮押さえにすると、ほかの案は自動で失注<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <ul>
+      <li>別案のどれかを<b>仮押さえ以降へ進めると、同じ商談の「見積作成」の案は自動で失注</b>になり、「❌ 失注」タブへ移ります。ステータス欄に「別案採用（QT-…）」と出ます。</li>
+      <li>見積作成の案は在庫を押さえていないので、在庫は動きません。</li>
+      <li>失注にした案を戻したいときは、案件詳細の「失注を取り消す」で戻せます。戻した案は、その後は自動で失注になりません。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s5">
+    <h3><span class="n">5</span><span>今までに作った見積も別案にまとめられる<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <div class="how"><b>操作</b>案件管理で見積の <kbd>詳細</kbd> → <kbd>🔗 別案にまとめる</kbd> → 同じお客様の見積の一覧から、同じ商談のものにチェック → <kbd>🔗 選んだ見積を別案にまとめる</kbd></div>
+    <ul>
+      <li>まとめた後は 1・2・3 と同じように、1行にまとまり、見積書に色が付きます。</li>
+      <li>まちがえてまとめたときは「🔍 比べる」の画面で <kbd>外す</kbd> を押してください（案件そのものは消えません）。</li>
+    </ul>
+  </section>
+
+  <div class="foot">
+    <p>不明な点・動きがおかしい点があれば、<b>案件番号と、画面のどこで何をしたか</b>を添えてご連絡ください。</p>
+  </div>
+
+  <details class="chat">
+    <summary>チャットで送る用の短縮版（コピーできます）</summary>
+    <div class="body">
+      <textarea id="short" readonly>【在庫管理システム更新 v20.57】
+・★同じお客様への見積違い（常設/パーソナル・鍵・台数など）は、案件管理の「➕ 別案」から作ると同じ商談の別案（A案・B案…）として1行にまとまります。「▶ 別案」で開く、「🔍 比べる」で違いを表で確認
+・★別案の見積書は、A案と違う所に色（黄色・太字・下線）が付き、上に「主な違い」が1行入ります（お客様に渡す見積書にも出ます。A案・B案の表記は出ません）
+・★別案のどれかを仮押さえ以降へ進めると、ほかの見積作成の案は自動で失注（別案採用）になります
+・同じお客様に見積作成の案件があると「別案としてまとめますか？」と聞きます（別の商談ならキャンセル）
+・今までの見積も「詳細」→「🔗 別案にまとめる」でまとめられます
+詳しくはこちら：https://shoohey.github.io/lec-inventory/oshirase-20261208.html
+画面右上が v20.57 になっていなければ再読み込み（F5）してください。</textarea>
+      <button class="copy" id="cp" type="button">この内容をコピー</button>
+    </div>
+  </details>
+
+</div>
+
+
+<script>
+document.getElementById('cp').addEventListener('click',function(){
+  var t=document.getElementById('short'),b=this;
+  t.select();t.setSelectionRange(0,99999);
+  var done=function(){b.textContent='コピーしました';setTimeout(function(){b.textContent='この内容をコピー';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done();}catch(e){}});
+  }else{try{document.execCommand('copy');done();}catch(e){}}
+});
+</script>
+
+</body>
+</html>
