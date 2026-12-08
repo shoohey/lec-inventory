@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.61（請求照合は通常と春先の入出庫・在庫を合わせて照合）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.62（Sαのネジの自動計算を正しい式に・請求照合は通常と春先を合わせて照合）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -4179,12 +4179,16 @@ function calcScrewNeeds(blocks,type,hasSide,sizeGrp){
      常設ジョイント: SML=(列-1)×段×4 / SS・3S=×2 / XL=×8 / SSα=×4
      常設目隠し:     SML=(段×6+3)×2 / SS・3S=(段×2+2)×2 / XL=((段×6)×2+3)×2 / SSα=(段×4+2)×2
      パーソナルはSML・SS3Sシートのみ存在（XL/SSαのパーソナルは計算表に定義が無いためSML式へフォールバック） */
-  var jStdMul={sml:4,ss:2,xl:8,ssa:4}[sizeGrp]||4;
+  /* v20.62（2026-12-08 ユーザー「Sαの計算式を正しい式に修正」Word）: Sα（製品ライン sa）は専用の式 sizeGrp='sa'。
+     常設: 横連結ネジ=(列-1)×段×2−欠損個×2 / 目隠しネジ(グレー)=(段×2+1)×2
+     パーソナル: 横連結ネジ=(列-1)×段×2−欠損個×2（従来どおり） / 目隠しネジ(グレー)=(段×2+1)×2。サイドJ・上下Jなし（サイドなしの式） */
+  var jStdMul={sml:4,ss:2,xl:8,ssa:4,sa:2}[sizeGrp]||4;
   var capStd={
     sml:function(t){return (t*6+3)*2;},
     ss:function(t){return (t*2+2)*2;},
     xl:function(t){return ((t*6)*2+3)*2;},
-    ssa:function(t){return ((t*4)+2)*2;}
+    ssa:function(t){return ((t*4)+2)*2;},
+    sa:function(t){return (t*2+1)*2;}
   }[sizeGrp]||function(t){return (t*6+3)*2;};
   var capPSide={
     sml:function(t,sjBase){return (t*6-sjBase)*2+2;},
@@ -4192,7 +4196,8 @@ function calcScrewNeeds(blocks,type,hasSide,sizeGrp){
   }[sizeGrp]||function(t,sjBase){return (t*6-sjBase)*2+2;};
   var capPNoSide={
     sml:function(t){return (t*6)*2;},
-    ss:function(t){return ((t*2)+2)*2;}
+    ss:function(t){return ((t*2)+2)*2;},
+    sa:function(t){return (t*2+1)*2;}
   }[sizeGrp]||function(t){return (t*6)*2;};
   var groups={};
   (blocks||[]).forEach(function(b){
@@ -14769,7 +14774,7 @@ function InvPage(p){
      Sα(sa)はサイドジョイント部材が存在しないためサイドなし式で計算（上下ジョイント除外と同じライン別ガード）。
      目隠しネジは在庫実態(jp2/Sαはグレーが主流)によりグレー欄へ自動入力（黒が必要な場合は手動で振替可）。 */
   /* v18.33 要望①: サイズ別のネジ計算表（SML/SS・3S/XL/SSα）に準拠。sz変更でも再計算（依存配列にsz[0]既存） */
-  var screwCalc=inputMode[0]==='grid'?calcScrewNeeds(blocks[0],tp[0],tp[0]==='personal'&&hasSideJt[0]&&ln[0]!=='sa',screwSizeGrp(sz[0])):null;
+  var screwCalc=inputMode[0]==='grid'?calcScrewNeeds(blocks[0],tp[0],tp[0]==='personal'&&hasSideJt[0]&&ln[0]!=='sa',ln[0]==='sa'?'sa':screwSizeGrp(sz[0])):null;/* v20.62: Sαは専用の式 */
   /* ライン別在庫ゲート＋ゲート適用後の自動入力値（tw/jp01はネジ在庫の取扱なし→自動入力しない） */
   var screwGates=screwCalc?{joint:lineHandlesScrew(ln[0],'jointScrew_'+sizeObj(sz[0]).grp+'_bk'),sj:lineHandlesScrew(ln[0],'sj'),cap:lineHandlesScrew(ln[0],'capScrew_gy')}:null;/* v20.24: 在庫の有無ではなく表で判定（春先でも自動計算） */
   var screwAuto=screwCalc?{joint:screwGates.joint?screwCalc.total.joint:0,sj:(tp[0]==='personal'&&screwGates.sj&&hasSideJt[0]&&ln[0]!=='sa')?screwCalc.total.sj:0,cap:screwGates.cap?screwCalc.total.cap:0}:null;
