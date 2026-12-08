@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.60（春先の必要部材と予備をシステムで集計・Excel出力）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.61（請求照合は通常と春先の入出庫・在庫を合わせて照合）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -1126,6 +1126,7 @@ function cloudSave(userName,immediate){
         _cloudSelfWrite=false;/* 春先の行は updated_at で自分の保存を見分ける（springApplyRemote） */
         var full=buildCloudDoc();
         springCloudSave(userName);/* v19.44: 同時に編集しても消えない保存 */
+        try{if(typeof movLedgerKick==='function')movLedgerKick(userName);}catch(e){}/* v20.61: 春先の入出庫も入出庫台帳へ（請求照合用） */
         var part=sharedPartOf(full),sig=JSON.stringify(part);
         if(sig!==_sharedSig){_sharedSig=sig;springPushShared(part,userName);}
       }catch(e){console.warn('[Cloud] 春先の保存例外2',e);_cloudSelfWrite=false;}
@@ -22504,7 +22505,10 @@ function movKind(label){
   if(/予備パーツ/.test(label))return 'spare';
   return 'adj';
 }
-function movRowsFromLog(log){
+/* v20.61（2026-12-08 ユーザー「在庫をまとめる必要はないが、請求照合の必要データとしてはまとめて欲しい」）:
+   春先の画面の入出庫も同じ月別の台帳（mov-YYYY-MM）へ写す。行に sp＝春先の年度を付け、ハッシュにも含める（通常の行は今までと同じハッシュ）。
+   請求照合は 通常＋春先 の入出庫・在庫で倉庫の請求と比べる（倉庫は通常・春先を分けずに請求するため）。在庫そのものは別々のまま。 */
+function movRowsFromLog(log,sp){
   var out=[];
   (log||[]).forEach(function(e){
     if(!e||!e.wh||!e.key||!WH_MAP[e.wh])return;
@@ -22515,8 +22519,10 @@ function movRowsFromLog(log){
     if(isNaN(o)||isNaN(n)||o===n)return;
     var d=movYmd(e.timestamp);if(!d)return;
     var label=String(e.label||''),m=/([A-Z]{2}-\d{4}-[A-Z]?\d+)/.exec(label);
-    out.push({i:movHash([e.timestamp,e.wh,e.lineId||'',e.key,e.sub||'',e.color||'',e.oldVal,e.newVal,label,e.by||''].join('|')),
-      d:d,w:e.wh,l:e.lineId||'',k:e.key,s:e.sub||'',c:e.color||'',q:n-o,t:movKind(label),r:m?m[1]:'',n:label.slice(0,60)});
+    var hk=[e.timestamp,e.wh,e.lineId||'',e.key,e.sub||'',e.color||'',e.oldVal,e.newVal,label,e.by||''];if(sp)hk.push('S'+sp);
+    var row={i:movHash(hk.join('|')),d:d,w:e.wh,l:e.lineId||'',k:e.key,s:e.sub||'',c:e.color||'',q:n-o,t:movKind(label),r:m?m[1]:'',n:label.slice(0,60)};
+    if(sp)row.sp=sp;
+    out.push(row);
   });
   return out;
 }
@@ -22528,7 +22534,7 @@ function movLedgerAddLocal(rows){
 var _movTimer=null,_movBusy=false,_movAgain=false;
 function movPushedLoad(){try{return JSON.parse(localStorage.getItem('lec_mov_pushed')||'{}')||{};}catch(e){return {};}}
 function movPushedSave(o){try{var ks=Object.keys(o);if(ks.length>3000){var n={};ks.slice(-2000).forEach(function(k){n[k]=1;});o=n;}localStorage.setItem('lec_mov_pushed',JSON.stringify(o));}catch(e){}}
-function movCloudOk(){return !TRAINING&&!SPRING&&typeof supaClient!=='undefined'&&supaClient&&CLOUD_READY;}
+function movCloudOk(){return !TRAINING&&typeof supaClient!=='undefined'&&supaClient&&CLOUD_READY;}/* v20.61: 春先の画面からも写す */
 function movLedgerKick(by){
   if(!movCloudOk())return;
   if(_movTimer)clearTimeout(_movTimer);
@@ -22536,7 +22542,26 @@ function movLedgerKick(by){
 }
 /* EDIT_LOG のうちまだ台帳に送っていない分を、月別の行へ足す */
 function movLedgerPush(by,cb){
-  var rows=movRowsFromLog(EDIT_LOG);movLedgerAddLocal(rows);
+  movLedgerPushRows(movRowsFromLog(EDIT_LOG,SPRING?SPRING_FY:0),by,cb);
+}
+/* v20.61: もう一方の側（通常の画面なら春先の各年度、春先の画面なら通常）の変更履歴もクラウドから読んで写す（請求照合を開いたとき。重複はハッシュで除く） */
+function movLedgerPushOther(by,cb){
+  if(!movCloudOk()){if(cb)cb(false);return;}
+  var ids=SPRING?[CLOUD_STATE_ID]:((SPRING_CFG&&SPRING_CFG.years)||[]).map(function(y){return 'spring'+y;});
+  if(!ids.length){if(cb)cb(true);return;}
+  try{
+    supaClient.from(CLOUD_TABLE).select('id,doc').in('id',ids).then(function(res){
+      var rows=[];
+      if(!res.error)(res.data||[]).forEach(function(x){
+        var sp=String(x.id).indexOf('spring')===0?(parseInt(String(x.id).slice(6),10)||0):0;
+        rows=rows.concat(movRowsFromLog((x.doc&&x.doc.editLog)||[],sp));
+      });
+      movLedgerPushRows(rows,by,cb);
+    },function(){if(cb)cb(false);});
+  }catch(e){if(cb)cb(false);}
+}
+function movLedgerPushRows(rows,by,cb){
+  movLedgerAddLocal(rows);
   if(!movCloudOk()){if(cb)cb(false);return;}
   if(_movBusy){_movAgain=true;if(cb)cb(false);return;}
   var pushed=movPushedLoad(),months={};
@@ -22642,12 +22667,19 @@ function whbMatch(it,r){
   else if((it.s||'')!==((r.s||r.c)||''))return false;
   return whbLinesOf(it).indexOf(r.l)>=0;
 }
-function whbSlotVal(line,wh,it){
-  var s=STK[line]&&STK[line][wh];if(!s)return undefined;
+/* v20.61: 通常と春先の在庫（開いている側の STK と OTHER_SIDE.stk）を足す。どちらにも枠が無ければ undefined */
+function whbStks(){return [STK,OTHER_SIDE&&OTHER_SIDE.stk].filter(Boolean);}
+function whbSlotVal1(S,line,wh,it){
+  var s=S[line]&&S[line][wh];if(!s)return undefined;
   var v=s[it.k];
   if(whbIsDoor(it.k))return (v&&v[it.c]&&typeof v[it.c]==='object')?v[it.c][it.s]:undefined;
   if(it.s)return (v&&typeof v==='object')?v[it.s]:undefined;
   return (v&&typeof v==='object')?undefined:v;
+}
+function whbSlotVal(line,wh,it){
+  var t,has=false;
+  whbStks().forEach(function(S){var v=whbSlotVal1(S,line,wh,it);if(v!==undefined){has=true;t=(t||0)+(parseInt(v,10)||0);}});
+  return has?t:undefined;
 }
 function whbSlotExists(wh,it){return whbLinesOf(it).some(function(l){return whbSlotVal(l,wh,it)!==undefined;});}
 function whbStockNow(wh,it){var t=0;whbLinesOf(it).forEach(function(l){t+=parseInt(whbSlotVal(l,wh,it),10)||0;});return t;}
@@ -22658,12 +22690,13 @@ function whbItemLabel(it){
 }
 /* 台帳の全行（出荷消費は案件の出荷日に読み替え） */
 function whbLedgerRows(){
-  var om={};(ORDERS||[]).forEach(function(o){om[o.no]=o;});
+  var allO=(ORDERS||[]).concat((OTHER_SIDE&&OTHER_SIDE.orders)||[]);/* v20.61: 通常＋春先の案件 */
+  var om={};allO.forEach(function(o){om[o.no]=o;});
   /* v20.05: 予備パーツの持ち出しも案件の出荷日に読み替える（倉庫は出荷のときに一緒に出庫するため。2026-11-12 依頼）。
      台帳の行には案件番号が無いので、案件の spareParts（持ち出した日・倉庫・部材）からたどる。
      持ち出しが出荷日より後（出荷後に追加で送った等）なら入力した日のまま。返却入庫・取消は入力した日のまま。 */
   var spIx={};
-  (ORDERS||[]).forEach(function(o){
+  allO.forEach(function(o){
     var sd=movYmd(o&&o.shippedDate);if(!sd)return;
     (o.spareParts||[]).forEach(function(sp){
       var d=movYmd(sp&&sp.shippedAt);if(!d||d>sd)return;
@@ -22688,12 +22721,13 @@ function whbLedgerRows(){
 }
 /* 1部材の、その月の期ごとの入庫・出庫・手修正と、月初・各期末の在庫（今の在庫から台帳を逆にたどる） */
 function whbSys(wh,ym,it,rows,stockNow){
-  var r={inq:[0,0,0],outq:[0,0,0],adj:[0,0,0],refs:[{},{},{}],open:0,end:[0,0,0]},after=0,from=ym+'-01';
+  var r={inq:[0,0,0],outq:[0,0,0],adj:[0,0,0],refs:[{},{},{}],open:0,end:[0,0,0],sp:{inq:0,outq:0,adj:0}},after=0,from=ym+'-01';
   rows.forEach(function(x){
     if(x.w!==wh||!whbMatch(it,x))return;
     if(x.dd>=from)after+=x.q;
     if(x.dd.slice(0,7)!==ym)return;
     var p=whbPeriod(x.dd)-1;
+    if(x.sp){if(x.t==='adj')r.sp.adj+=x.q;else if(x.t==='ship'||x.q<0)r.sp.outq-=x.q;else r.sp.inq+=x.q;}/* v20.61: うち春先 */
     if(x.t==='adj'){r.adj[p]+=x.q;return;}
     if(x.t==='ship'){r.outq[p]-=x.q;if(x.r)r.refs[p][x.r]=(r.refs[p][x.r]||0)-x.q;return;}
     if(x.t==='in'){r.inq[p]+=x.q;return;}
@@ -22717,6 +22751,9 @@ function whbDiffs(wf,sys){
   if(wf.outT!=null&&wf.outT!==sum(sys.outq)){var rf={};sys.refs.forEach(function(x){Object.keys(x).forEach(function(k){rf[k]=(rf[k]||0)+x[k];});});d.push('出庫 倉庫'+wf.outT+'／システム'+sum(sys.outq)+whbRefsText(rf));}
   if(wf.end)for(p=0;p<3;p++){if(wf.end[p]!=null&&wf.end[p]!==sys.end[p])d.push(P[p]+'末の在庫 倉庫'+wf.end[p]+'／システム'+sys.end[p]);}
   var adj=sum(sys.adj);if(adj)d.push('※システムで手修正 '+(adj>0?'+':'')+adj);
+  if(d.length&&sys.sp&&(sys.sp.inq||sys.sp.outq||sys.sp.adj)){var t=[];/* v20.61: 合わないとき、春先の画面で動いた分を添える */
+    if(sys.sp.inq)t.push('入庫 '+sys.sp.inq);if(sys.sp.outq)t.push('出庫 '+sys.sp.outq);if(sys.sp.adj)t.push('手修正 '+(sys.sp.adj>0?'+':'')+sys.sp.adj);
+    d.push('※システムの数のうち春先の画面 '+t.join('・'));}
   return d;
 }
 
@@ -23117,8 +23154,8 @@ function whbPrevYm(){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);re
 function whbOptions(wh,lineMode){
   var out=[],seen={};
   var lines=lineMode==='jp*'?['jp2','jp01']:(lineMode?[lineMode]:LINES.map(function(l){return l.id;}));
-  lines.forEach(function(l){
-    var s=STK[l]&&STK[l][wh];if(!s)return;
+  lines.forEach(function(l){whbStks().forEach(function(SK){
+    var s=SK[l]&&SK[l][wh];if(!s)return;
     Object.keys(s).forEach(function(k){
       var v=s[k],L=lineMode==='jp*'?'jp*':l;
       function add(it){it.l=whbCommon(it.k)?L:L;var key=JSON.stringify([it.l,it.k,it.s||'',it.c||'']);if(seen[key])return;seen[key]=1;out.push({v:key,t:whbItemLabel(it)});}
@@ -23126,7 +23163,7 @@ function whbOptions(wh,lineMode){
       else if(v&&typeof v==='object'){Object.keys(v).forEach(function(sb){add({k:k,s:sb});});}
       else add({k:k});
     });
-  });
+  });});
   out.sort(function(a,b){return a.t<b.t?-1:(a.t>b.t?1:0);});
   return out;
 }
@@ -24356,7 +24393,7 @@ function WhbPanel(p){
   var tab=us('sum'),ready=us(false),D=us({kashiwa:{},amago:{},sapporo:null,yk:null,msgs:[]}),busy=us(false),bump=us(0);
   ue(function(){
     var done=false;
-    movLedgerPush(p.userName,function(){movLedgerLoad(function(){if(!done){ready[1](true);bump[1](function(v){return v+1;});}});});
+    movLedgerPush(p.userName,function(){movLedgerPushOther(p.userName,function(){movLedgerLoad(function(){if(!done){ready[1](true);bump[1](function(v){return v+1;});}});});});/* v20.61 */
     var t=setTimeout(function(){if(!done)ready[1](true);},8000);
     return function(){done=true;clearTimeout(t);};
   },[]);
