@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.57（見積の別案をまとめる・見積書に違いの色付け）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.58（別案で鍵などを変えた明細は単価マスタの金額に）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -11323,7 +11323,7 @@ function generateExcel(order,docType){
 var ORDER_KEEP_ON_EDIT=['extraRows','rowRemarks','rowUnit','rowOrder','cfgNotes','cfgLift','deliveryTerm','deliveryPlace','validUntil',
   'rentalOffset','rentalSel','withPO','agentWithPO','shipKeep','shipLabel','shipDocMode','shipEdit','shipEdits','charterPO',
   'showRepName','repName','rowCost',
-  'altGrp','altName','altKeep','diffBase','diffOff',/* v20.57: 見積の別案・見積書の色付け */
+  'altGrp','altName','altKeep','diffBase','diffOff','altSpec',/* v20.57: 見積の別案・見積書の色付け（v20.58 altSpec） */
   'shipper','shipNo','shipTo','shippingNotes','docEdit',
   'beforeEdit',/* v19.88: 案件修正を始める前の控え（「↩ 修正前に戻す」用） */
   'works','screwAdj','screwAdjLog','kind','agentDoc',
@@ -11621,6 +11621,42 @@ function altSettle(o,who){
   });
   return res;
 }
+/* ===== v20.58（2026-12-08 トレーニング QT-2026-247 の別案 485・486「鍵の種類を変えても金額が変わらない」） =====
+   【原因】別案はコピー再発注と同じく元の見積の手入力の単価（rowUnit）・粗利計算表の売価の手修正（sellEdited の明細の単価）を引き継ぐため、
+   　　　　鍵などを変えても本体の行は元の手入力の単価（247 は 12,300）のままだった。
+   【対応】別案は作った時点の明細の中身（altSpec＝明細ごとの製品ライン・サイズ・タイプ・鍵・扉色・棚板など）を控え、保存のたびに比べる。
+   　　　　中身が変わった明細だけ、手入力の単価を外し単価マスタの金額にする（控えも新しい中身にする＝その後に手で入れた単価は残る）。
+   　　　　台数だけの変更、中身を変えていない明細、追加した行（工事費・値引きなど）は手入力のまま。 */
+function altLineSpec(l){
+  return JSON.stringify([l.line||'',l.size||'',l.type||'',l.lock||'',l.color||'',l.doorType||'',l.doorLine||'',!!l.noDoor,
+    parseInt(l.shelfQty)||0,parseInt(l.shelfQty)>0?(l.shelfColor||''):'',
+    (l.colorBreakdown||[]).filter(function(c){return c&&c.qty>0;}).map(function(c){return c.color+':'+c.qty;})]);
+}
+function altSpecOf(o){var m={};altBodyLines(o).forEach(function(l){m['L'+l.id]=altLineSpec(l);});return m;}
+/* 戻り値＝単価マスタの金額に戻した明細の数 */
+function altResetChangedUnits(order){
+  if(!order||!order.altGrp||!order.altSpec)return 0;
+  var sp=Object.assign({},order.altSpec),n=0;
+  if(order.rowUnit)order.rowUnit=Object.assign({},order.rowUnit);
+  altBodyLines(order).forEach(function(l){
+    var k='L'+l.id,cur=altLineSpec(l);
+    if(sp[k]===undefined){sp[k]=cur;return;}
+    if(sp[k]===cur)return;
+    sp[k]=cur;
+    var hit=false;
+    if(order.rowUnit&&order.rowUnit[k]!=null){delete order.rowUnit[k];hit=true;}
+    if(order.sellEdited&&typeof bodySellUnit==='function'&&typeof hasPriceMaster==='function'&&hasPriceMaster()){
+      withPriceDate(order,function(){
+        var u=bodySellUnit(l);if(u>0&&u!==l.unitPrice2){l.unitPrice2=u;hit=true;}
+        var s2=priceByEntry(shelfCodeOf(l),'sell');if(s2>0&&(parseInt(l.shelfQty)||0)>0&&s2!==l.shelfPrice2){l.shelfPrice2=s2;hit=true;}
+      });
+    }
+    if(hit)n++;
+  });
+  order.altSpec=sp;
+  return n;
+}
+function altResetMsg(n){return n?'別案で鍵などを変えた明細 '+n+'件は、手入力の単価を外して単価マスタの金額にしました':'';}
 function altSettleMsg(r){
   var s='';
   if(r&&r.lost.length)s+='同じ商談の別案 '+r.lost.join('・')+' を失注にしました（別案採用）';
@@ -14377,6 +14413,8 @@ function InvPage(p){
              行の備考・手入力の単価・並び順・納期・受渡地・有効期限・出荷指示書の手修正などが黙って消えていた
              （2026-10-21 QT-2027-S006 で発生）。作り直した order に無い項目だけを元の案件から入れる。 */
           shipNoteR.current=carryOnRebuild(order,prev);/* v19.59: 手入力の送料・代表者名も引き継ぐ */
+          var arn=altResetChangedUnits(order);/* v20.58: 別案で鍵などを変えた明細は単価マスタの金額に */
+          if(arn)shipNoteR.current=(shipNoteR.current?shipNoteR.current+'・':'')+altResetMsg(arn);
         }
         ORDERS[ix]=order;
       }else ORDERS.push(order);
@@ -14409,6 +14447,11 @@ function InvPage(p){
       var g=(src&&src.altGrp)||as.grp;
       if(src&&!src.altGrp)src.altGrp=g;
       order.altGrp=g;
+      /* v20.58: 元の案の明細の中身を控え、変えた明細は手入力の単価を外す */
+      var rs=repeatSrcR.current&&repeatSrcR.current.src;
+      order.altSpec=rs&&rs.cid===order.cid?altSpecOf(rs):altSpecOf(order);
+      var rn=altResetChangedUnits(order);
+      if(rn)shipNoteR.current=(shipNoteR.current?shipNoteR.current+'・':'')+altResetMsg(rn);
       return;
     }
     var eu=String(order.endUser&&order.endUser.name||'').trim();
@@ -14420,6 +14463,11 @@ function InvPage(p){
     if(!confirm('この顧客'+(eu?'（納品先 '+eu+'）':'')+'には見積作成中の案件があります。\n'+lst+'\n\nこれから作る見積を '+c0.no+(c0.altGrp?' のグループ':'')+' と同じ商談の「別案」としてまとめますか？\n\n［OK］別案としてまとめる（案件管理で1行にまとまり、見積書は違う所に色が付きます）\n［キャンセル］別の案件として作る'))return;
     if(!c0.altGrp)c0.altGrp=c0.no;
     order.altGrp=c0.altGrp;
+    /* v20.58: コピー再発注から作ったときはコピー元の明細の中身を控える */
+    var rs2=repeatSrcR.current&&repeatSrcR.current.src;
+    order.altSpec=rs2&&rs2.cid===order.cid?altSpecOf(rs2):altSpecOf(order);
+    var rn2=altResetChangedUnits(order);
+    if(rn2)shipNoteR.current=(shipNoteR.current?shipNoteR.current+'・':'')+altResetMsg(rn2);
   }
   /* v18.67 修正14①: 案件修正モードで同じ案件番号へ上書きする前に、その案件が現在押さえている
      在庫（HELD）を解放する。解放しないまま上書きすると押さえ台帳(_actualHeld)だけが差し替わり、
@@ -15591,6 +15639,8 @@ function InvPage(p){
           /* v19.59: 手入力の送料・発注書付・代表者名・出荷指示書の手修正なども引き継ぐ（従来は押し直すと送料が自動計算に戻り、ほかは消えていた） */
           shipNoteR.current=carryOnRebuild(order,prevQ);
           if(prevQ.sellEdited)order.sellEdited=prevQ.sellEdited;
+          var arq=altResetChangedUnits(order);/* v20.58: 別案で鍵などを変えた明細は単価マスタの金額に */
+          if(arq)shipNoteR.current=(shipNoteR.current?shipNoteR.current+'・':'')+altResetMsg(arq);
         }
         /* v19.61: 押し直しでも単価を焼き付ける。従来はここを通らず priceVer が付かないため、
            本体の単価が単価マスタの金額（例 8,250）から旧固定単価（8,300）へ変わっていた */
