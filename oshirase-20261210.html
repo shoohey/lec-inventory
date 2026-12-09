@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<title>【在庫管理システム】ログインが2段階認証になります（v20.65）</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f7fa;--tx:#1a1a2e;--tx2:#4a5568;--ac:#1e3a5f;
+  --ok:#276749;--wn:#975a16;--er:#c53030;--bd:#e2e8f0;
+  --wnbg:#fffaf0;--erbg:#fff5f5;--okbg:#f0fff4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:'Noto Sans JP',system-ui,sans-serif;font-weight:400;
+  font-size:16px;line-height:1.9;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 72px}
+
+/* ===== ヘッダー ===== */
+header{background:var(--ac);color:#fff;padding:36px 0 30px;margin-bottom:34px}
+header .wrap{padding-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;opacity:.82;margin:0 0 10px}
+h1{font-size:28px;line-height:1.45;font-weight:900;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;opacity:.95}
+.badge{
+  font-family:Inter,'Noto Sans JP',sans-serif;font-weight:800;font-size:14px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 13px;letter-spacing:.02em;
+}
+
+/* ===== 導入 ===== */
+.lead{font-size:16px;margin:0 0 26px}
+.lead p{margin:0 0 12px}
+.note{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:14px 18px;font-size:14px;color:var(--tx2);margin:0 0 30px;line-height:1.85;
+}
+.note b{color:var(--tx)}
+
+/* ===== 目次 ===== */
+nav.toc{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:18px 22px;margin:0 0 40px;box-shadow:0 4px 16px rgba(0,0,0,.06);
+}
+nav.toc h2{font-size:12px;letter-spacing:.14em;color:var(--ac);font-weight:700;margin:0 0 10px}
+nav.toc ol{margin:0;padding-left:1.35em}
+nav.toc li{font-size:14px;line-height:1.95}
+nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{color:var(--ac);border-bottom-color:var(--bd)}
+nav.toc .tag{font-size:11px;font-weight:700;color:var(--er);margin-left:6px}
+
+/* ===== セクション ===== */
+h2.sec{
+  font-size:13px;letter-spacing:.14em;font-weight:700;color:var(--ac);
+  margin:44px 0 16px;padding-bottom:9px;border-bottom:2px solid var(--ac);
+}
+.item{
+  border:1px solid var(--bd);border-radius:8px;background:var(--bg);
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:22px 24px;margin:0 0 18px;scroll-margin-top:18px;
+}
+.item.key{border-left:5px solid var(--er)}
+h3{font-size:18px;line-height:1.55;font-weight:700;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h3 .n{
+  font-family:Inter,sans-serif;font-weight:800;font-size:20px;color:var(--ac);
+  min-width:1.4em;
+}
+.pill{
+  font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;
+  padding:2px 8px;line-height:1.7;white-space:nowrap;
+}
+.pill.imp{background:var(--erbg);color:var(--er);border:1px solid #f5c6c0}
+.pill.fix{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.pill.add{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.item p{margin:10px 0 0}
+.item ul{margin:10px 0 0;padding-left:1.3em}
+.item li{margin:4px 0}
+.item li::marker{color:var(--ac)}
+.sub{font-size:14px;color:var(--tx2)}
+
+/* 変更前後 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+.ba>div{border:1px solid var(--bd);border-radius:8px;padding:14px 16px;background:var(--bg2);font-size:14px;line-height:1.85}
+.ba .now{background:#f3f7fc;border-color:#c9d9ea}
+.ba h4{font-size:11px;letter-spacing:.1em;font-weight:700;margin:0 0 8px;color:var(--tx2)}
+.ba .now h4{color:var(--ac)}
+.ba .step{margin:0 0 6px}
+.ba .step:last-child{margin-bottom:0}
+.arw{color:var(--ac);font-weight:700}
+
+/* 操作手順 */
+.how{
+  background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--ac);
+  border-radius:0 8px 8px 0;padding:12px 16px;margin:14px 0 0;font-size:14px;line-height:1.85;
+}
+.how b{color:var(--ac);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+kbd{
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;
+  background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;
+}
+.warnbox{
+  background:var(--wnbg);border:1px solid #f0d9a8;border-radius:8px;
+  padding:12px 16px;margin:14px 0 0;font-size:14px;color:#6b3f0a;line-height:1.85;
+}
+.ex{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:12px 16px;margin:12px 0 0;font-size:14px;line-height:1.9;
+}
+.ex .lbl{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--tx2);display:block;margin-bottom:4px}
+.ex s{color:#94a3b8;text-decoration-thickness:1px}
+.ex strong{color:var(--ac)}
+
+/* ===== フッター ===== */
+.foot{
+  margin-top:48px;padding-top:24px;border-top:1px solid var(--bd);
+  font-size:14px;color:var(--tx2);line-height:1.9;
+}
+.foot a{color:var(--ac)}
+details.chat{
+  margin-top:28px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);
+}
+details.chat summary{
+  cursor:pointer;padding:12px 18px;font-size:13px;font-weight:700;color:var(--ac);list-style:none;
+}
+details.chat summary::-webkit-details-marker{display:none}
+details.chat summary::before{content:'▶ ';font-size:10px}
+details.chat[open] summary::before{content:'▼ '}
+details.chat .body{padding:0 18px 18px}
+details.chat textarea{
+  width:100%;height:230px;font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.85;
+  border:1px solid var(--bd);border-radius:6px;padding:12px;background:#fff;color:var(--tx);resize:vertical;
+}
+.copy{
+  margin-top:10px;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
+  background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer;
+}
+.copy:hover{background:#2a4f7a}
+
+@media (max-width:640px){
+  body{font-size:15px}
+  header{padding:28px 0 24px}
+  h1{font-size:22px}
+  h3{font-size:16px}
+  .item{padding:18px 16px}
+  .ba{grid-template-columns:1fr}
+  nav.toc{padding:16px 18px}
+}
+@media print{
+  header{background:#fff;color:var(--tx);border-bottom:2px solid var(--ac)}
+  .badge{border-color:var(--bd);background:var(--bg2);color:var(--ac)}
+  .item{box-shadow:none;break-inside:avoid}
+  nav.toc,details.chat{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">LEC 在庫管理・見積システム</p>
+    <h1>ログインが「パスワード＋スマホの番号」の2段階認証になりました</h1>
+    <div class="meta">
+      <span class="badge">v20.65</span>
+      <span>2026年12月10日 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="lead">
+    <p>各位</p>
+    <p>在庫管理システムの安全のため、<b>ログインの方法を変えました</b>。これからは<b>メールアドレスとパスワード</b>のあと、<b>スマホの認証アプリに出る6桁の番号</b>を入れてログインします。</p>
+    <p>番号を入れるのは、<b>初めてのパソコン・ブラウザで開いたときと、ログアウトしたあとだけ</b>です。毎回ではありません。</p>
+  </div>
+
+  <p class="note">
+    画面右上のバージョン表示が <b>v20.65</b> になっていない場合は、ページを再読み込み（F5）してください。<br>
+    <b>開いたままの画面は、必ず一度再読み込みしてください</b>（古い画面のままでは、データが表示されません）。<br>
+    システムはこちら → <a href="./" style="color:var(--ac)">在庫管理システムを開く</a>
+  </p>
+
+  <nav class="toc">
+    <h2>もくじ</h2>
+    <ol>
+      <li><a href="#s1">準備：スマホに認証アプリを入れる</a><span class="tag">重要</span></li>
+      <li><a href="#s2">初めてのログイン（認証アプリの登録）</a><span class="tag">重要</span></li>
+      <li><a href="#s3">2回目からのログイン</a></li>
+      <li><a href="#s4">最初のパスワードを自分のものに変える</a><span class="tag">重要</span></li>
+      <li><a href="#s5">スマホを無くした・買い替えた・パスワードを忘れたとき</a></li>
+    </ol>
+  </nav>
+
+  <h2 class="sec">ログインの方法</h2>
+
+  <section class="item key" id="s1">
+    <h3><span class="n">1</span><span>準備：スマホに認証アプリを入れる<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <ul>
+      <li>スマホのアプリストア（iPhone は App Store、Android は Google Play）で、次のどちらかを入れてください（無料）。
+        <br><b>Google Authenticator</b>（グーグル オーセンティケーター）／<b>Microsoft Authenticator</b>（マイクロソフト オーセンティケーター）</li>
+      <li>SMS（ショートメッセージ）は使いません。電波が無くても番号は出ます。</li>
+    </ul>
+  </section>
+
+  <section class="item key" id="s2">
+    <h3><span class="n">2</span><span>初めてのログイン（認証アプリの登録）<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <div class="how"><b>操作</b>システムを開く → <b>メールアドレス</b>と、別にお知らせした<b>最初のパスワード</b>を入れる → 拠点を選んで <kbd>次へ</kbd></div>
+    <ul>
+      <li>「はじめに認証アプリを登録します」の画面に<b>QRコード</b>が出ます。</li>
+      <li>スマホの認証アプリで <kbd>＋</kbd> →「QRコードをスキャン」を選び、パソコンの画面のQRコードを読みます。</li>
+      <li>アプリに「<b>LEC-Inventory</b>」が追加され、6桁の番号が出ます（30秒ごとに変わります）。</li>
+      <li>その6桁をパソコンに入れて <kbd>登録する</kbd> を押すと、いつもの画面に入ります。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s3">
+    <h3><span class="n">3</span><span>2回目からのログイン</span></h3>
+    <ul>
+      <li>同じパソコン・ブラウザなら、ログアウトしない限り<b>そのまま開けます</b>。</li>
+      <li>別のパソコンで開いたときや、右上の <kbd>ログアウト</kbd> のあとは、メールアドレス・パスワードのあとに<b>認証アプリの6桁</b>を入れます。</li>
+      <li>右上の「切替」ボタンは「ログアウト」になりました。氏名を選ぶ画面はなくなりました（メールアドレスで本人が分かります）。</li>
+    </ul>
+  </section>
+
+  <section class="item key" id="s4">
+    <h3><span class="n">4</span><span>最初のパスワードを自分のものに変える<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <div class="how"><b>操作</b>右上の <kbd>👥 ユーザー管理</kbd> → <kbd>🔑 自分のパスワードを変える</kbd> → 新しいパスワード（8文字以上）を2回入れる</div>
+    <ul>
+      <li>ほかのサービスと同じパスワードは使わないでください。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s5">
+    <h3><span class="n">5</span><span>スマホを無くした・買い替えた・パスワードを忘れたとき</span></h3>
+    <ul>
+      <li>管理者に連絡してください。認証アプリの登録を消してもらうと、次のログインでQRコードが出て、新しいスマホで登録し直せます。</li>
+      <li>スマホを買い替えるときは、古いスマホがあるうちに連絡いただくとスムーズです。</li>
+    </ul>
+  </section>
+
+  <div class="foot">
+    <p>ログインできない・画面が出ないときは、<b>どの画面で何と表示されたか</b>を添えてご連絡ください。</p>
+  </div>
+
+  <details class="chat">
+    <summary>チャットで送る用の短縮版（コピーできます）</summary>
+    <div class="body">
+      <textarea id="short" readonly>【在庫管理システム ログインが2段階認証になりました v20.65】
+・★スマホに「Google Authenticator」か「Microsoft Authenticator」を入れてください（無料）
+・★ログインは メールアドレス＋パスワード → スマホの認証アプリの6桁 の順です（最初のパスワードは別にお知らせします）
+・初めてのときは画面のQRコードを認証アプリで読み、出た6桁を入れて「登録する」
+・同じパソコンならログアウトしない限りそのまま開けます（番号は初めてのパソコンとログアウト後だけ）
+・★ログインしたら「👥 ユーザー管理」→「🔑 自分のパスワードを変える」で変えてください
+・スマホを無くした・買い替えた・パスワードを忘れたときは管理者へ
+詳しくはこちら：https://shoohey.github.io/lec-inventory/oshirase-20261210.html
+開いたままの画面は必ず再読み込み（F5）してください。画面右上が v20.65 になっていれば新しい画面です。</textarea>
+      <button class="copy" id="cp" type="button">この内容をコピー</button>
+    </div>
+  </details>
+
+</div>
+<script>
+document.getElementById('cp').addEventListener('click',function(){
+  var t=document.getElementById('short'),b=this;
+  t.select();t.setSelectionRange(0,99999);
+  var done=function(){b.textContent='コピーしました';setTimeout(function(){b.textContent='この内容をコピー';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done();}catch(e){}});
+  }else{try{document.execCommand('copy');done();}catch(e){}}
+});
+</script>
+
+</body>
+</html>

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.64（見積書の件名・本体の商品名称・数量を青の太字・見積日の手修正）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.65（ログインを2段階認証に：メール＋パスワード＋認証アプリ）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -7253,6 +7253,37 @@ function validateLogin(nm,pw,users){
   if(u.pw&&hashPw(pw||'')!==u.pw)return {ok:false,reason:'badpw'};
   return {ok:true,user:u};
 }
+/* v20.65: ログインを Supabase の認証（メールアドレス＋パスワード）＋認証アプリ（6桁の番号）の2段階に。
+   ・氏名とはユーザー管理の「メールアドレス」（USERS[].email）で結び付ける。権限・拠点などは今までどおり USERS。
+   ・データの側（lec_state）は「2段階目まで通った人で、メールアドレスが auth-members の行にある人」だけ読み書きできる
+     （SQL は docs/AUTH_MFA_SETUP.sql）。auth-members の行は管理者がユーザー管理でメールアドレスを変えると書き直す。
+   ・Supabase が読めない環境（検証用など）では AUTH_ON=false で従来のログイン（クラウドにはつながらない）。 */
+var AUTH_ON=false;try{AUTH_ON=!!(supaClient&&supaClient.auth&&supaClient.auth.mfa);}catch(e){}
+var AUTH_MEMBERS_ID='auth-members';
+function authEmailNorm(s){return String(s||'').trim().toLowerCase();}
+function authEmailOk(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authEmailNorm(s));}
+function findUserByEmail(em,users){em=authEmailNorm(em);if(!em)return null;return (users||USERS).find(function(u){return authEmailNorm(u.email)===em;})||null;}
+function authMemberEmails(users){var seen={},out=[];(users||USERS).forEach(function(u){var e=authEmailNorm(u&&u.email);if(e&&!seen[e]){seen[e]=1;out.push(e);}});return out.sort();}
+function authErrText(err){
+  var m=String((err&&(err.message||err.msg||err.error_description))||err||'');
+  if(/invalid login credentials/i.test(m))return 'メールアドレスかパスワードが違います';
+  if(/email not confirmed/i.test(m))return 'このアカウントはまだ有効になっていません。管理者に連絡してください';
+  if(/invalid totp|invalid.*code|code.*(invalid|expired)/i.test(m))return '番号が違います。認証アプリに今出ている6桁を入れてください（30秒ごとに変わります）';
+  if(/rate limit|too many/i.test(m))return '試した回数が多すぎます。少し待ってからもう一度お試しください';
+  if(/fetch|network/i.test(m))return 'インターネットにつながっていないか、サーバーに届きません';
+  return m?('ログインできませんでした（'+m+'）'):'ログインできませんでした';
+}
+/* auth-members の行（データの側の読み書きを許すメールアドレスの一覧）を USERS に合わせて書き直す */
+function authMembersSave(cb){
+  if(!AUTH_ON||TRAINING||!supaClient){if(cb)cb(false);return;}
+  var emails=authMemberEmails(USERS);
+  if(!emails.length){if(cb)cb(false,'メールアドレスが1件もありません');return;}
+  try{
+    supaClient.from(CLOUD_TABLE).upsert({id:AUTH_MEMBERS_ID,doc:{emails:emails,_ts:Date.now()},updated_at:new Date().toISOString(),updated_by:(typeof lsGet==='function'?lsGet('lec_user_name'):'')||''}).then(function(r){
+      if(cb)cb(!(r&&r.error),r&&r.error&&r.error.message);
+    },function(e){if(cb)cb(false,String(e&&e.message||e));});
+  }catch(e){if(cb)cb(false,String(e&&e.message||e));}
+}
 /* v18 P2(要望2/5): 現在「編集権限」を保持しているユーザー名を返す（先勝ちロックのprimary可視化用） */
 function lockEditorName(users){try{var pk=(typeof SYSTEM_LOCK!=='undefined'&&SYSTEM_LOCK)?SYSTEM_LOCK.primary:null;if(!pk||!Array.isArray(users))return '';var e=users.find(function(u){return u.presenceKey===pk;});return e?e.name:'';}catch(_){return '';}}
 
@@ -12651,8 +12682,11 @@ function App(){
   /* Presence state */
   var userName=us(lsGet('lec_user_name')||'');
   var userLoc=us(lsGet('lec_user_loc')||'honsha_office');
-  var loggedIn=us(!!lsGet('lec_user_name'));
+  var loggedIn=us(!AUTH_ON&&!!lsGet('lec_user_name'));/* v20.65: 2段階認証のときは認証の確認が済むまで入れない */
   var loginPw=us('');/* v18 P2: ログイン時パスワード入力 */
+  /* v20.65: 2段階認証。checking（確認中）/ signin（メール＋パスワード）/ enroll（認証アプリの登録）/ verify（6桁の番号）/ ok / legacy（従来） */
+  var authStage=us(AUTH_ON?'checking':'legacy');
+  var authEmail=us(lsGet('lec_auth_email')||''),authPw=us(''),authCode=us(''),authBusy=us(false),authMsg=us(''),enrollInfo=us(null);
   var loginRole=us('');/* v18.32 要望⑧: ログイン画面の権限選択（氏名リストの絞り込み＋登録権限との照合。実効権限は従来どおりroleOf()でUSERSから導出） */
   var onlineUsers=us([]);
   var presenceStatus=us('connecting');/* connecting / connected / offline */
@@ -12706,7 +12740,7 @@ function App(){
 
   /* v18.32 要望⑨: 未ログイン時にクラウドのユーザーマスタのみ先読み（新規端末でもPW照合・未登録拒否を成立させる。read-onlyで書込なし） */
   ue(function(){
-    if(loggedIn[0]||!supaClient)return;
+    if(loggedIn[0]||!supaClient||AUTH_ON)return;/* v20.65: 2段階認証のときはログイン前にデータを読めない（authFinish で読む） */
     try{
       supaClient.from(CLOUD_TABLE).select('doc').eq('id',CLOUD_STATE_ID).maybeSingle().then(function(res){
         try{
@@ -13030,6 +13064,186 @@ function App(){
     loggedIn[1](true);
   }
 
+  /* ===== v20.65: 2段階認証（メール＋パスワード → 認証アプリの6桁） ===== */
+  function authFail(m){authBusy[1](false);authMsg[1](m||'');}
+  /* いまのログイン状態から次の画面を決める（ページを開いたとき・パスワードが通ったとき） */
+  function authCheck(){
+    authBusy[1](true);
+    supaClient.auth.getSession().then(function(s){
+      if(!(s&&s.data&&s.data.session)){authBusy[1](false);authStage[1]('signin');return;}
+      return supaClient.auth.mfa.getAuthenticatorAssuranceLevel().then(function(r){
+        if(!r||r.error||!r.data){authFail(authErrText(r&&r.error));authStage[1]('signin');return;}
+        if(r.data.currentLevel==='aal2'){authFinish();return;}
+        if(r.data.nextLevel==='aal2'){authBusy[1](false);authCode[1]('');authStage[1]('verify');return;}
+        authStartEnroll();/* まだ認証アプリを登録していない人 */
+      });
+    }).catch(function(e){authFail(authErrText(e));authStage[1]('signin');});
+  }
+  ue(function(){
+    if(!AUTH_ON)return;
+    authCheck();
+    var sub=null;
+    try{sub=supaClient.auth.onAuthStateChange(function(ev){
+      /* 別のタブでログアウトした・ログインの期限が切れた → ログイン画面へ（ここでは supabase を呼ばない） */
+      if(ev==='SIGNED_OUT'){loggedIn[1](false);authStage[1]('signin');}
+    });sub=sub&&sub.data&&sub.data.subscription;}catch(e){}
+    return function(){try{if(sub)sub.unsubscribe();}catch(e){}};
+  },[]);
+  function authSignIn(){
+    var em=authEmailNorm(authEmail[0]),pw=authPw[0];
+    if(!em||!pw){authMsg[1]('メールアドレスとパスワードを入れてください');return;}
+    authBusy[1](true);authMsg[1]('');
+    supaClient.auth.signInWithPassword({email:em,password:pw}).then(function(r){
+      if(r&&r.error){authFail(authErrText(r.error));return;}
+      lsSet('lec_auth_email',em);authPw[1]('');authCheck();
+    }).catch(function(e){authFail(authErrText(e));});
+  }
+  /* 認証アプリの登録を始める（QRコードを出す）。途中でやめた登録が残っていれば消してから */
+  function authStartEnroll(){
+    authBusy[1](true);
+    var mfa=supaClient.auth.mfa;
+    mfa.listFactors().then(function(l){
+      var all=(l&&l.data&&l.data.all)||[];
+      var stale=all.filter(function(f){return f.factor_type==='totp'&&f.status!=='verified';});
+      return Promise.all(stale.map(function(f){return mfa.unenroll({factorId:f.id});}));
+    }).then(function(){
+      var d=new Date();
+      return mfa.enroll({factorType:'totp',issuer:'LEC-Inventory',friendlyName:'phone-'+d.getFullYear()+(d.getMonth()+1)+d.getDate()+'-'+d.getTime()});
+    }).then(function(r){
+      if(!r||r.error||!r.data){authFail(authErrText(r&&r.error));authStage[1]('signin');return;}
+      enrollInfo[1]({factorId:r.data.id,qr:r.data.totp&&r.data.totp.qr_code,secret:r.data.totp&&r.data.totp.secret});
+      authCode[1]('');authBusy[1](false);authMsg[1]('');authStage[1]('enroll');
+    }).catch(function(e){authFail(authErrText(e));authStage[1]('signin');});
+  }
+  /* 6桁の番号を確かめる。登録のとき＝今のQRコードの分、ふだん＝登録済みのもの（予備も含め）を順に試す */
+  function authVerify(){
+    var code=String(authCode[0]||'').replace(/\D/g,'');
+    if(code.length!==6){authMsg[1]('認証アプリに出ている6桁の番号を入れてください');return;}
+    authBusy[1](true);authMsg[1]('');
+    var mfa=supaClient.auth.mfa;
+    if(authStage[0]==='enroll'){
+      if(!enrollInfo[0]){authStartEnroll();return;}
+      mfa.challengeAndVerify({factorId:enrollInfo[0].factorId,code:code}).then(function(r){
+        if(r&&r.error){authFail(authErrText(r.error));return;}
+        enrollInfo[1](null);authFinish();
+      }).catch(function(e){authFail(authErrText(e));});
+      return;
+    }
+    mfa.listFactors().then(function(l){
+      var list=((l&&l.data&&l.data.totp)||[]).filter(function(f){return f.status==='verified';});
+      if(!list.length){authStartEnroll();return;}
+      (function tryAt(i,lastErr){
+        if(i>=list.length){authFail(authErrText(lastErr));return;}
+        mfa.challengeAndVerify({factorId:list[i].id,code:code}).then(function(r){
+          if(r&&r.error){tryAt(i+1,r.error);return;}
+          authFinish();
+        },function(e){tryAt(i+1,e);});
+      })(0,null);
+    }).catch(function(e){authFail(authErrText(e));});
+  }
+  /* 2段階目まで通った → ユーザーマスタを読み、メールアドレスから氏名・権限を決めて画面に入る */
+  function authFinish(){
+    authBusy[1](true);
+    supaClient.auth.getUser().then(function(ur){
+      var em=authEmailNorm(ur&&ur.data&&ur.data.user&&ur.data.user.email);
+      return supaClient.from(CLOUD_TABLE).select('doc').eq('id',CLOUD_STATE_ID).maybeSingle().then(function(res){
+        if(res&&res.error){authFail(authErrText(res.error));return;}
+        var d=res&&res.data&&res.data.doc;
+        /* 行が読めない＝データの側で許されていない（auth-members にメールアドレスが無い） */
+        if(!d){authFail('このメールアドレス（'+em+'）にはデータを見る権限がありません。管理者にユーザー管理への登録を頼んでください');try{supaClient.auth.signOut({scope:'local'});}catch(e){}authStage[1]('signin');return;}
+        if(Array.isArray(d.users)&&d.users.length){USERS=d.users;saveUsers();bumpUsers[1](function(v){return v+1;});}
+        var u=findUserByEmail(em,USERS);
+        if(!u){authFail('このメールアドレス（'+em+'）はユーザー管理に登録されていません。管理者に登録を頼んでください');try{supaClient.auth.signOut({scope:'local'});}catch(e){}authStage[1]('signin');return;}
+        userName[1](u.name);lsSet('lec_user_name',u.name);lsSet('lec_user_loc',userLoc[0]);lsSet('lec_user_role',roleOf(u.name));
+        authBusy[1](false);authMsg[1]('');authCode[1]('');authStage[1]('ok');loggedIn[1](true);
+      });
+    }).catch(function(e){authFail(authErrText(e));});
+  }
+  function authCancel(){/* 登録・番号の画面から最初に戻る */
+    try{supaClient.auth.signOut({scope:'local'});}catch(e){}
+    enrollInfo[1](null);authCode[1]('');authMsg[1]('');authBusy[1](false);authStage[1]('signin');
+  }
+  /* 予備: 登録用の文字（シークレット）とQRコードを印刷して保管する（スマホを無くしたとき、別のスマホの認証アプリに入れ直せる） */
+  function authPrintBackup(){
+    var ei=enrollInfo[0];if(!ei)return;
+    var w=window.open('','_blank');if(!w){alert('印刷用の画面を開けませんでした（ポップアップを許可してください）');return;}
+    var esc=function(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>認証アプリの予備（厳重保管）</title></head><body style="font-family:sans-serif;padding:24px">'
+      +'<h2>LEC在庫管理システム 認証アプリの予備（厳重保管）</h2>'
+      +'<p>アカウント: <b>'+esc(authEmailNorm(authEmail[0]))+'</b>　作成日: '+esc(new Date().toLocaleDateString('ja-JP'))+'</p>'
+      +'<p>スマホを無くした・買い替えたときは、新しいスマホの認証アプリでこのQRコードを読むか、下の文字を「セットアップキー」として入れてください。</p>'
+      +(ei.qr?'<img src="'+esc(ei.qr)+'" style="width:220px;height:220px">':'')
+      +'<p style="font-size:18px;font-family:monospace;letter-spacing:2px;word-break:break-all">'+esc(ei.secret)+'</p>'
+      +'<p style="color:#c53030"><b>※この紙があればだれでも番号を出せます。金庫など鍵のかかる場所に保管し、コピー・写真は取らないでください。</b></p>'
+      +'</body></html>');
+    w.document.close();setTimeout(function(){try{w.print();}catch(e){}},300);
+  }
+
+  if(AUTH_ON&&!loggedIn[0]){
+    var st=authStage[0],busy=authBusy[0];
+    var lbl=function(t){return h('label',{style:{fontSize:10,fontWeight:600,color:'var(--g600)',display:'block',marginBottom:4}},t);};
+    var codeInput=function(){return h('input',{className:'inp',inputMode:'numeric',autoComplete:'one-time-code',maxLength:7,value:authCode[0],placeholder:'123456',
+      onChange:function(e){authCode[1](e.target.value.replace(/[^\d]/g,'').slice(0,6));},onKeyDown:function(e){if(e.key==='Enter'&&!busy)authVerify();},
+      style:{fontSize:22,padding:'8px 10px',letterSpacing:6,textAlign:'center',fontFamily:'monospace'}});};
+    var body;
+    if(st==='checking'){
+      body=h('div',{style:{textAlign:'center',fontSize:12,color:'var(--g500)',padding:'20px 0'}},'⏳ ログイン状態を確認しています…');
+    }else if(st==='enroll'){
+      var ei=enrollInfo[0]||{};
+      body=h('div',null,
+        h('div',{style:{fontSize:13,fontWeight:800,color:'var(--nv)',marginBottom:6}},'🔐 はじめに認証アプリを登録します（最初の1回だけ）'),
+        h('ol',{style:{fontSize:11,lineHeight:1.8,paddingLeft:18,margin:'0 0 8px'}},
+          h('li',null,'スマホに「Google Authenticator」か「Microsoft Authenticator」を入れる（無料）'),
+          h('li',null,'アプリの「＋」→「QRコードをスキャン」で下のQRコードを読む'),
+          h('li',null,'アプリに出た6桁の番号を下に入れて「登録する」')
+        ),
+        h('div',{style:{textAlign:'center',margin:'6px 0'}},ei.qr?h('img',{src:ei.qr,alt:'QRコード',style:{width:180,height:180,border:'1px solid var(--g200)',borderRadius:8}}):null),
+        h('details',{style:{fontSize:10,color:'var(--g500)',marginBottom:8}},
+          h('summary',{style:{cursor:'pointer'}},'QRコードが読めないとき（文字で入れる）'),
+          h('div',{style:{fontFamily:'monospace',fontSize:12,wordBreak:'break-all',background:'var(--g50)',padding:6,borderRadius:4,marginTop:4}},ei.secret||'')
+        ),
+        h('div',{style:{marginBottom:10}},lbl('6桁の番号'),codeInput()),
+        h('button',{className:'btn btn-nv',disabled:busy,style:{width:'100%',padding:'10px',fontSize:14},onClick:authVerify},busy?'確認中…':'登録する'),
+        h('div',{style:{marginTop:10,padding:8,background:'#FEF3C7',borderRadius:6,fontSize:10,color:'#7C2D12',lineHeight:1.6}},
+          h('b',null,'管理者の方へ: '),'スマホを無くしたときの予備として、登録する前に「🖨 予備を印刷」で印刷し、鍵のかかる場所に保管してください。',
+          h('div',{style:{marginTop:4}},h('button',{className:'btn btn-xs btn-ol',onClick:authPrintBackup},'🖨 予備を印刷'))
+        )
+      );
+    }else if(st==='verify'){
+      body=h('div',null,
+        h('div',{style:{fontSize:13,fontWeight:800,color:'var(--nv)',marginBottom:6}},'🔐 認証アプリの番号を入れてください'),
+        h('div',{style:{fontSize:11,color:'var(--g600)',marginBottom:10,lineHeight:1.7}},'スマホの認証アプリを開き、「LEC-Inventory」に出ている6桁の番号を入れます。'),
+        h('div',{style:{marginBottom:12}},lbl('6桁の番号'),codeInput()),
+        h('button',{className:'btn btn-nv',disabled:busy,style:{width:'100%',padding:'10px',fontSize:14},onClick:authVerify},busy?'確認中…':'ログイン'),
+        h('div',{style:{marginTop:10,fontSize:9,color:'var(--g500)',lineHeight:1.6}},'スマホを無くした・買い替えたときは管理者に連絡してください（登録を消してもらうと、次のログインで登録し直せます）。')
+      );
+    }else{/* signin */
+      body=h('div',null,
+        h('div',{style:{marginBottom:12}},lbl('メールアドレス'),
+          h('input',{className:'inp',type:'email',autoComplete:'username',value:authEmail[0],onChange:function(e){authEmail[1](e.target.value);},placeholder:'name@example.com',style:{fontSize:14,padding:'8px 10px'}})),
+        h('div',{style:{marginBottom:12}},lbl('パスワード'),
+          h('input',{className:'inp',type:'password',autoComplete:'current-password',value:authPw[0],onChange:function(e){authPw[1](e.target.value);},placeholder:'パスワードを入力',style:{fontSize:14,padding:'8px 10px'},onKeyDown:function(e){if(e.key==='Enter'&&!busy)authSignIn();}})),
+        h('div',{style:{marginBottom:16}},lbl('拠点'),
+          h('select',{className:'inp',value:userLoc[0],onChange:function(e){userLoc[1](e.target.value);},style:{fontSize:14,padding:'8px 10px'}},
+            LOCATIONS.map(function(loc){return h('option',{key:loc.v,value:loc.v},loc.l);}))),
+        h('button',{className:'btn btn-nv',disabled:busy,style:{width:'100%',padding:'10px',fontSize:14},onClick:authSignIn},busy?'確認中…':'次へ'),
+        h('div',{style:{marginTop:10,fontSize:9,color:'var(--g500)',lineHeight:1.6}},'次の画面でスマホの認証アプリの6桁の番号を入れます。パスワードを忘れたときは管理者に連絡してください。')
+      );
+    }
+    return h('div',{style:{display:'flex',alignItems:'center',justifyContent:'center',minHeight:'100vh',background:'linear-gradient(135deg,#142A45,#1E3A5F,#2A4F7A)'}},
+      h('div',{className:'auth-card',style:{background:'#fff',borderRadius:16,padding:32,width:420,boxShadow:'0 20px 60px rgba(0,0,0,.3)'}},
+        h('div',{style:{textAlign:'center',marginBottom:18}},
+          h('div',{style:{fontSize:20,fontWeight:900,color:'var(--nv)',marginBottom:4}},'LECロッカー業務システム'),
+          h('div',{style:{fontSize:10,color:'var(--g400)'}},'2段階認証（パスワード＋スマホの認証アプリ）'),
+          TRAINING?h('div',{style:{marginTop:8,background:'#7C3AED',color:'#fff',borderRadius:6,padding:'4px 8px',fontSize:10,fontWeight:900}},'🎓 トレーニングモード（本番データに反映されません）'):null
+        ),
+        body,
+        authMsg[0]?h('div',{className:'auth-msg',style:{marginTop:10,padding:8,background:'#FEE2E2',borderRadius:6,fontSize:11,color:'#c53030',lineHeight:1.6}},authMsg[0]):null,
+        (st==='enroll'||st==='verify')?h('div',{style:{marginTop:10,textAlign:'center'}},h('button',{className:'btn btn-xs btn-ol',onClick:authCancel},'← 別のアカウントでログイン')):null
+      )
+    );
+  }
+
   /* Login screen - v14 D31: 登録済みユーザーから選択 */
   if(!loggedIn[0]){
     return h('div',{style:{display:'flex',alignItems:'center',justifyContent:'center',minHeight:'100vh',background:'linear-gradient(135deg,#142A45,#1E3A5F,#2A4F7A)'}},
@@ -13130,8 +13344,10 @@ function App(){
         h('button',{className:'hdr-mini-btn',style:{background:'rgba(255,255,255,.15)',border:'1px solid rgba(255,255,255,.2)',borderRadius:4,color:'#fff',fontSize:7,padding:'1px 5px',cursor:'pointer'},onClick:function(){
           lsDel('lec_user_name');lsDel('lec_user_loc');
           if(channelRef.current)channelRef.current.untrack();
+          /* v20.65: 2段階認証のときはこの端末のログインを消す（ほかの端末のログインはそのまま） */
+          if(AUTH_ON){try{supaClient.auth.signOut({scope:'local'});}catch(e){}authStage[1]('signin');authMsg[1]('');}
           loggedIn[1](false);userName[1]('');
-        }},'切替')
+        }},AUTH_ON?'ログアウト':'切替')
       ),
       /* v18.51: 画面右上のバージョン表示。APP_VERSION は <title> から取り出しているので、
          バージョンを上げるときは <title> の1か所を直すだけでここも自動で追従する（v14.7 の固定表示に戻さないこと）。 */
@@ -13195,7 +13411,9 @@ function App(){
         (function(){
           var li=lastIssued_[0];if(!li)return null;
           var roleL=li.role==='admin'?'管理者':li.role==='sales'?'営業（閲覧+見積）':'事務（編集可）';
-          var txt='【LEC在庫管理システム ログイン情報】\nログインID（お名前）: '+li.name+'\nパスワード: '+(li.pw||'（未設定）')+'\n権限: '+roleL+'\nURL: https://shoohey.github.io/lec-inventory/';
+          var txt=li.email
+            ?'【LEC在庫管理システム ログイン情報】\nお名前: '+li.name+'\nログイン用メールアドレス: '+li.email+'\n最初のパスワード: （別にお知らせします）\n権限: '+roleL+'\nURL: https://shoohey.github.io/lec-inventory/\n\n初めてログインするときは、スマホに「Google Authenticator」か「Microsoft Authenticator」を入れておいてください。画面に出るQRコードを読み、6桁の番号を入れると登録できます。\nログインしたら「👥 ユーザー管理」→「🔑 自分のパスワードを変える」でパスワードを変えてください。'
+            :'【LEC在庫管理システム ログイン情報】\nログインID（お名前）: '+li.name+'\nパスワード: '+(li.pw||'（未設定）')+'\n権限: '+roleL+'\nURL: https://shoohey.github.io/lec-inventory/';
           return h('div',{style:{marginBottom:12,padding:'12px 14px',background:'#e8f3ed',border:'1px solid #bfe0cc',borderRadius:8}},
             h('div',{style:{fontSize:12,fontWeight:800,color:'#276749',marginBottom:6}},'✅ アカウントを発行しました（この内容を相手に送ってください）'),
             h('pre',{style:{fontSize:12,lineHeight:'1.7',background:'#fff',border:'1px solid #cfe6d8',borderRadius:6,padding:'8px 10px',margin:0,whiteSpace:'pre-wrap',fontFamily:'monospace'}},txt),
@@ -13213,6 +13431,16 @@ function App(){
             h('div',{style:{marginBottom:10,padding:8,background:isAdmin?'#FEF3C7':'#FEE2E2',borderRadius:6,fontSize:10,color:isAdmin?'#7C2D12':'#991B1B'}},
               isAdmin?'※あなたは管理者です。ユーザーを追加・削除できます。':'※あなたは管理者ではありません。閲覧のみ可能です。管理者にお問い合わせください。'
             ),
+            /* v20.65: 自分のパスワードは各自が変える（2段階目まで通っているので本人） */
+            AUTH_ON?h('div',{style:{marginBottom:10}},h('button',{className:'btn btn-xs btn-ol',onClick:function(){
+              var p1=prompt('新しいパスワード（8文字以上）:','');if(p1===null)return;
+              if(p1.length<8){showToast('パスワードは8文字以上にしてください');return;}
+              var p2=prompt('確認のため、もう一度入れてください:','');if(p2===null)return;
+              if(p1!==p2){showToast('2回の入力が違います。もう一度やり直してください');return;}
+              supaClient.auth.updateUser({password:p1}).then(function(r){
+                showToast(r&&r.error?('変えられませんでした（'+r.error.message+'）'):'パスワードを変えました。次のログインから新しいパスワードです');
+              },function(e){showToast('変えられませんでした（'+String(e&&e.message||e)+'）');});
+            }},'🔑 自分のパスワードを変える')):null,
             /* v19.57: 使い方Q&Aに無かった質問（同じ質問をまとめて表示） */
             isAdmin?h('details',{style:{marginBottom:10,padding:8,background:'#f5f7fa',border:'1px solid #e2e8f0',borderRadius:6}},
               h('summary',{style:{fontSize:11,fontWeight:700,color:'#1e3a5f',cursor:'pointer'}},'❓ 使い方Q&Aに無かった質問'+(helpCount[0]?'（未対応 '+helpCount[0]+'）':'')),
@@ -13230,18 +13458,31 @@ function App(){
               h('div',{style:{fontSize:8,color:'var(--g400)',marginTop:4}},'※指定すると全端末に即時反映され、指定ユーザーが編集権限を持ちます（他は読み取り専用）。')
             ):null,
             h('table',{className:'tbl'},
-              h('thead',null,h('tr',null,h('th',null,'名前'),h('th',null,'拠点'),h('th',null,'権限'),h('th',{style:{width:80}},'操作'))),
+              h('thead',null,h('tr',null,h('th',null,'名前'),AUTH_ON?h('th',null,'メールアドレス（ログイン用）'):null,h('th',null,'拠点'),h('th',null,'権限'),h('th',{style:{width:80}},'操作'))),
               h('tbody',null,USERS.map(function(u,i){
                 return h('tr',{key:u.id},
                   h('td',null,u.name),
+                  /* v20.65: ログイン用のメールアドレス。変えると auth-members の行（データの側で読み書きを許す一覧）も書き直す */
+                  AUTH_ON?h('td',{style:{fontSize:9,wordBreak:'break-all'}},u.email||h('span',{style:{color:'#c53030'}},'未登録（ログイン不可）')):null,
                   h('td',null,(LOCATIONS.find(function(l){return l.v===u.loc;})||{l:u.loc}).l),
                   h('td',null,
                     h('span',{className:'bg '+(u.role==='admin'?'bg-p':u.role==='sales'?'bg-y':'bg-b')},u.role==='admin'?'管理者':u.role==='sales'?'営業':'事務'),
-                    u.pw?h('span',{title:'パスワード設定済',style:{marginLeft:4,fontSize:10}},'🔑'):null
+                    (u.pw&&!AUTH_ON)?h('span',{title:'パスワード設定済',style:{marginLeft:4,fontSize:10}},'🔑'):null
                   ),
                   h('td',null,isAdmin?h('span',null,
-                    /* v18 P2: パスワード設定/解除（管理者のみ） */
-                    h('button',{className:'btn btn-xs btn-ol',style:{marginRight:2},title:'パスワードを設定/変更/解除',onClick:function(){
+                    AUTH_ON?h('button',{className:'btn btn-xs btn-ol',style:{marginRight:2},title:'ログイン用のメールアドレスを登録・変更',onClick:function(){
+                      var v=prompt('「'+u.name+'」のログイン用メールアドレス（空欄で消す＝ログインできなくなります）:',u.email||'');
+                      if(v===null)return;
+                      v=authEmailNorm(v);
+                      if(v&&!authEmailOk(v)){showToast('メールアドレスの形が正しくありません');return;}
+                      if(v&&USERS.some(function(x){return x!==u&&authEmailNorm(x.email)===v;})){showToast('同じメールアドレスのユーザーが既にいます');return;}
+                      if(u.name===userName[0]&&v!==authEmailNorm(u.email)&&!confirm('自分のメールアドレスを変えると、今のアカウントではログインできなくなります。よろしいですか？'))return;
+                      if(v)u.email=v;else delete u.email;
+                      saveUsers();cloudSave(userName[0],true);bumpUsers[1](bumpUsers[0]+1);
+                      authMembersSave(function(ok,err){showToast(ok?'メールアドレスを保存しました':'メールアドレスは保存しましたが、権限の一覧を書き直せませんでした（'+(err||'')+'）');});
+                    }},'📧メール'):null,
+                    /* v18 P2: パスワード設定/解除（管理者のみ）。v20.65: 2段階認証のときは使わない（パスワードは各自が変える） */
+                    AUTH_ON?null:h('button',{className:'btn btn-xs btn-ol',style:{marginRight:2},title:'パスワードを設定/変更/解除',onClick:function(){
                       var pw=prompt('「'+u.name+'」のパスワードを入力（空欄で解除）:','');
                       if(pw===null)return;
                       if(pw.trim()===''){delete u.pw;showToast('パスワードを解除しました');lastIssued_[1](null);}
@@ -13251,6 +13492,7 @@ function App(){
                     h('button',{className:'btn btn-xs btn-rd',onClick:function(){
                     if(!confirm('ユーザー「'+u.name+'」を削除しますか？'))return;
                     USERS.splice(i,1);saveUsers();cloudSave(userName[0],true);bumpUsers[1](bumpUsers[0]+1);showToast('削除しました');
+                    if(AUTH_ON&&u.email)authMembersSave();/* v20.65: 消した人のメールアドレスをデータの側の一覧からも外す */
                   }},'削除')):h('span',{style:{fontSize:8,color:'var(--g400)'}},'管理者のみ'))
                 );
               }))
@@ -13267,7 +13509,10 @@ function App(){
             h('div',{style:{fontSize:11,fontWeight:700,marginBottom:6}},'🆕 アカウント発行（新規ユーザー）'),
             h('div',{style:{display:'flex',gap:6,alignItems:'flex-end',flexWrap:'wrap'}},
               h('div',{style:{flex:'2 1 100px'}},h('label',{style:{fontSize:8,color:'var(--g500)',display:'block'}},'ログインID（名前）'),h('input',{className:'inp',value:newUserName_[0],onChange:function(e){newUserName_[1](e.target.value);},placeholder:'例: 営業1 / 田中'})),
-              h('div',{style:{flex:'2 1 100px'}},h('label',{style:{fontSize:8,color:'var(--g500)',display:'block'}},'パスワード'),h('input',{className:'inp',value:newUserPw_[0],onChange:function(e){newUserPw_[1](e.target.value);},placeholder:'相手に伝えるPW'})),
+              /* v20.65: 2段階認証のときはパスワードの代わりにメールアドレス（パスワードはログイン用アカウントの作成時に決める） */
+              AUTH_ON
+                ?h('div',{style:{flex:'2 1 140px'}},h('label',{style:{fontSize:8,color:'var(--g500)',display:'block'}},'メールアドレス（ログイン用）'),h('input',{className:'inp',type:'email',value:newUserPw_[0],onChange:function(e){newUserPw_[1](e.target.value);},placeholder:'name@example.com'}))
+                :h('div',{style:{flex:'2 1 100px'}},h('label',{style:{fontSize:8,color:'var(--g500)',display:'block'}},'パスワード'),h('input',{className:'inp',value:newUserPw_[0],onChange:function(e){newUserPw_[1](e.target.value);},placeholder:'相手に伝えるPW'})),
               h('div',{style:{flex:'1 1 80px'}},h('label',{style:{fontSize:8,color:'var(--g500)',display:'block'}},'拠点'),h('select',{className:'inp',value:newUserLoc_[0],onChange:function(e){newUserLoc_[1](e.target.value);}},LOCATIONS.map(function(l){return h('option',{key:l.v,value:l.v},l.l);}))),
               h('div',{style:{flex:'1 1 80px'}},h('label',{style:{fontSize:8,color:'var(--g500)',display:'block'}},'権限'),h('select',{className:'inp',value:newUserRole_[0],onChange:function(e){newUserRole_[1](e.target.value);}},h('option',{value:'user'},'事務（編集可）'),h('option',{value:'sales'},'営業（閲覧+見積のみ）'),h('option',{value:'admin'},'管理者'))),
               h('button',{className:'btn btn-gn',onClick:function(){
@@ -13278,15 +13523,23 @@ function App(){
                 if(USERS.some(function(x){return x.name===n;})){showToast('同じ名前のユーザーが既に存在します');return;}
                 var role=newUserRole_[0],pw=newUserPw_[0].trim();
                 var nu={id:'u_'+Date.now(),name:n,loc:newUserLoc_[0],role:role};
-                if(pw)nu.pw=hashPw(pw);
+                if(AUTH_ON){
+                  pw=authEmailNorm(pw);
+                  if(!authEmailOk(pw)){showToast('ログイン用のメールアドレスを入れてください');return;}
+                  if(USERS.some(function(x){return authEmailNorm(x.email)===pw;})){showToast('同じメールアドレスのユーザーが既にいます');return;}
+                  nu.email=pw;
+                }else if(pw)nu.pw=hashPw(pw);
                 USERS.push(nu);
                 saveUsers();cloudSave(userName[0],true);bumpUsers[1](bumpUsers[0]+1);
-                lastIssued_[1]({name:n,pw:pw,role:role});
+                if(AUTH_ON)authMembersSave();
+                lastIssued_[1]({name:n,pw:AUTH_ON?'':pw,email:AUTH_ON?pw:'',role:role});
                 newUserName_[1]('');newUserPw_[1]('');
                 showToast('アカウントを発行しました');
               }},'発行')
             ),
-            h('div',{style:{fontSize:8,color:'var(--g400)',marginTop:6}},'※発行すると全端末に同期され、相手はこのID/パスワードでログインできます。パスワード空欄なら未設定（その名前で誰でもログイン可）。')
+            AUTH_ON
+              ?h('div',{style:{fontSize:8,color:'#975a16',marginTop:6,lineHeight:1.6}},'※ここで登録したメールアドレスの人だけがデータを見られます。ログイン用のアカウント（メールアドレスと最初のパスワード）は、Supabase の管理画面で別に作ってください（手順は docs/AUTH_MFA_RUNBOOK.md）。')
+              :h('div',{style:{fontSize:8,color:'var(--g400)',marginTop:6}},'※発行すると全端末に同期され、相手はこのID/パスワードでログインできます。パスワード空欄なら未設定（その名前で誰でもログイン可）。')
           );
         })()
       )
