@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.63（別案の比べる画面に粗利率・同じ商談の別見積・見積書の件名も色付け）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.64（見積書の件名・本体の商品名称・数量を青の太字・見積日の手修正）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -9301,6 +9301,8 @@ function invSplitCheck(order,src){
    納品書・物品受領書・請求書はサンプル帳票のとおり納品日を入れる（請求日＝納品日）。
    見積書・出荷指示書は従来どおり出力日。案件に納品予定日が無ければ出力日へフォールバックする。 */
 function docDateOf(order,docType){
+  /* v20.64（作業メモ4 ②「見積作成画面で見積日の手修正」）: 見積日を手で入れたらその日。空欄なら従来どおり出力した日 */
+  if(docType==='quote'&&order&&order.quoteDate)return String(order.quoteDate).replace(/-/g,'/');
   if(docType==='delivery'||docType==='receipt'||docType==='invoice'){
     var d=(order&&order.deliveryDate)||'';
     if(d)return String(d).replace(/-/g,'/');
@@ -10198,6 +10200,7 @@ function generateQuoteHTML(order,docType,legIndex,scope){
   }
   /* v20.57: 別案の見積書は、比較元（既定はA案）と違う所に色を付ける（見積書だけ。顧客に渡す紙にも出す） */
   var altD=(docType==='quote'&&invSheetIdx==null)?altQuoteDiff(order,rows):null;
+  var qeOn=quoteEmphOn(order,docType)&&invSheetIdx==null;/* v20.64: 主要な箇所を青の太字 */
   if(altD)rows=altD.rows;
   var subject=quoteSubjectOf(order);
   var payTerms=payTermsDisp(order.paymentTerms||'前払い（銀行振り込み）');/* v20.29 */
@@ -10244,6 +10247,7 @@ function generateQuoteHTML(order,docType,legIndex,scope){
   html+='.trow{display:flex;justify-content:space-between;padding:3px 10px;border-bottom:1px solid #ddd}';
   html+='.trow.main{font-size:15px;font-weight:900;background:#f8f8f8;border-bottom:2px solid #333}.trow.sub{font-size:10px;color:#666}';
   if(altD)html+=ALT_DF_CSS;/* v20.57 */
+  if(qeOn)html+=QE_CSS;/* v20.64 */
   /* 印刷時は「紙が何枚も続く」形にするので min-height は外す（末尾に空白ページが出るのを防ぐ） */
   html+='@media print{html,body{background:#fff;padding:0}.sheet{min-height:0;box-shadow:none}}';
   /* v18.99 修正28: 見積書が複数枚に分かれるときの2枚目以降（.sheet を並べ、印刷では1枚ずつ改ページ） */
@@ -10350,7 +10354,7 @@ function generateQuoteHTML(order,docType,legIndex,scope){
   }else{
     html+='<div class="qinfo" style="display:grid;grid-template-columns:3fr 2fr;gap:2px 20px;font-size:12px;margin-bottom:10px;border:1px solid #ccc;padding:6px 10px">';
     /* v18.93 修正26②: 3帳票は dv（✎手修正つきの値）、見積書は従来どおりの自動値 */
-    html+='<div><b>件名:</b> '+(dv?dv.subject:((altD&&altD.subj)?altSegsHtml(altD.subj):subject))+'</div>';/* v20.63: 件名も色付け */
+    html+='<div><b>件名:</b> '+(dv?dv.subject:qeSubjHtml(order,subject,(altD&&altD.subj)||null,qeOn))+'</div>';/* v20.63: 件名も色付け・v20.64: 青の太字 */
     html+='<div><b>担当者:</b> '+(dv?dv.staff:salesP)+'</div>';
     /* v18.79 修正20②: 日付欄は案件の日付（納品書・受領書・請求書＝納品日）。見積書は出力日 */
     html+='<div><b>'+cfg.dateLabel+':</b> '+(dv?dv.date:docDateOf(order,docType))+'</div><div><b>伝票コード:</b> '+(dv?dv.slip:slipCode)+'</div>';
@@ -10392,7 +10396,7 @@ function generateQuoteHTML(order,docType,legIndex,scope){
     html+='<table class="qtbl"><thead><tr><th style="width:76px">商品コード</th><th>商品名称</th><th style="width:42px">数量</th><th style="width:36px">単位</th><th style="width:68px">単価</th><th style="width:78px">金額</th><th>備考</th></tr></thead><tbody>';
     rows.forEach(function(r){
       if(r.configNote){html+='<tr class="cfg-row cfg-pre'+(r._df&&(r._df.cfg||r._df.all)?' dfr':'')+'"><td></td><td colspan="6">'+r.configNote+'</td></tr>';}/* cfg-pre/cfg-post: ページを分けるとき本体行と離さない（v18.99） */
-      html+='<tr'+(r._df&&r._df.all?' class="dfr"':'')+'><td>'+r.code+'</td><td>'+altNameHtml(r)+'</td><td class="c'+altTdCls(r,'qty')+'">'+(r.qty===''?'':r.qty)+'</td><td class="c">'+(r.unit||'')+'</td><td class="r'+altTdCls(r,'price')+'">'+(r.price===''?'':fm(r.price))+'</td><td class="r'+altTdCls(r,'amount')+'"'+(r.amount<0?' style="color:#B91C1C"':'')+'>'+(r.amount===''?'':fm(r.amount))+'</td><td class="rmk">'+(r.remark||'')+'</td></tr>';
+      html+='<tr'+(r._df&&r._df.all?' class="dfr"':'')+'><td>'+r.code+'</td><td>'+qeNameHtml(order,r,qeOn)+'</td><td class="c'+altTdCls(r,'qty')+'">'+(r.qty===''?'':((qeOn&&r.isBody)?'<span class="qe">'+r.qty+'</span>':r.qty))+'</td><td class="c">'+(r.unit||'')+'</td><td class="r'+altTdCls(r,'price')+'">'+(r.price===''?'':fm(r.price))+'</td><td class="r'+altTdCls(r,'amount')+'"'+(r.amount<0?' style="color:#B91C1C"':'')+'>'+(r.amount===''?'':fm(r.amount))+'</td><td class="rmk">'+(r.remark||'')+'</td></tr>';
       /* v18.73 修正17の追加: 扉色が複数のときは本体行の下に色ごとの行を出す */
       if(r.colorNote){html+='<tr class="cfg-row cfg-post'+(r._df&&(r._df.color||r._df.all)?' dfr':'')+'"><td></td><td colspan="6">'+r.colorNote+'</td></tr>';}
     });
@@ -11332,6 +11336,7 @@ function generateExcel(order,docType){
 var ORDER_KEEP_ON_EDIT=['extraRows','rowRemarks','rowUnit','rowOrder','cfgNotes','cfgLift','deliveryTerm','deliveryPlace','validUntil',
   'rentalOffset','rentalSel','withPO','agentWithPO','shipKeep','shipLabel','shipDocMode','shipEdit','shipEdits','charterPO',
   'showRepName','repName','rowCost',
+  'quoteDate','noEmph',/* v20.64: 見積日の手修正・青の太字を外す */
   'altGrp','altName','altKeep','diffBase','diffOff','altSpec','altSep',/* v20.57: 見積の別案・見積書の色付け（v20.58 altSpec・v20.63 altSep） */
   'shipper','shipNo','shipTo','shippingNotes','docEdit',
   'beforeEdit',/* v19.88: 案件修正を始める前の控え（「↩ 修正前に戻す」用） */
@@ -11393,7 +11398,7 @@ function isShipManual(o){return !!o&&(o.shipManual===true||(o.shipManual===undef
    　　　　出荷指示書・請求書などの手修正（その案件の出荷・請求のもの）と在庫の記録は引き継がない。 */
 function canRepeatAsSales(name){return roleOf(name)==='sales';}
 var ORDER_COPY_ON_REPEAT=['extraRows','rowRemarks','rowUnit','rowOrder','cfgNotes','cfgLift','deliveryTerm','deliveryPlace','validUntil',
-  'rentalOffset','rentalSel','withPO','agentWithPO','shipKeep','shipLabel','showRepName','repName','rowCost'];
+  'rentalOffset','rentalSel','withPO','agentWithPO','shipKeep','shipLabel','showRepName','repName','rowCost','noEmph'];
 function copyValEmpty(v){
   if(v===undefined||v===null||v===''||v===false)return true;
   if(Array.isArray(v))return v.length===0;
@@ -11625,6 +11630,71 @@ function altNameEl(r){
 }
 function altSegsEl(sg){return (sg||[]).map(function(x,i){return x[1]?h('span',{key:i,style:ALT_DF_ST},x[0]):h('span',{key:i},x[0]);});}
 function altCellSt(r,k,st){return (r&&r._df&&(r._df.all||r._df[k]))?Object.assign({},st,{background:'#FFF3A3',fontWeight:700,textDecoration:'underline'}):st;}
+/* ===== v20.64（2026-12-09 作業メモ4 ①「見積にて、件名と主要な箇所を青色の太字に既設定」例 QT-2026-409）=====
+   見積書だけ。件名の「Lサイズ常設 504台」・本体行の商品名称の「Lサイズ常設」・本体行の数量を青の太字にする。
+   ★既定で付ける。外すのは見積書作成画面のチェック（order.noEmph=true）。別案の色付け（黄色）とは重ねて出す。
+   どこを強調するかは明細（本体の行）のサイズ・常設/パーソナル・台数から決める（件名を手で直していても同じ文字列があれば付く）。 */
+var QE_CSS='.qe{color:#1D4ED8;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+var QE_ST={color:'#1D4ED8',fontWeight:700};
+function quoteEmphOn(order,docType){return docType==='quote'&&!!order&&!order.noEmph;}
+function quoteEmphLines(order){
+  return ((order&&order.lines)||[]).filter(function(l){return l&&!l.isPartOnly;}).map(function(fl){
+    var sz=sizeLabel(fl.line,fl.size);
+    return {id:fl.id,size:sz,label:sz+lineTypeLabel(fl),qty:fl.qty||lineUnits(fl)};
+  });
+}
+function qeEscRe(t){return String(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+function qeFind(text,re,out){var m;while((m=re.exec(text))){if(!m[0].length){re.lastIndex++;continue;}out.push([m.index,m.index+m[0].length]);}}
+function quoteSubjEmphRanges(order,text){
+  var out=[];text=String(text==null?'':text);
+  quoteEmphLines(order).forEach(function(e){
+    var qn='(?<![\\d,，])(?:'+qeEscRe(fm(e.qty))+'|'+qeEscRe(String(e.qty))+')';
+    var whole=[];qeFind(text,new RegExp(qeEscRe(e.label)+'\\s*'+qn+'\\s*台','g'),whole);
+    if(whole.length){out.push.apply(out,whole);return;}
+    qeFind(text,new RegExp(qeEscRe(e.label),'g'),out);
+    qeFind(text,new RegExp(qn+'\\s*台','g'),out);
+  });
+  return out;
+}
+function quoteNameEmphRanges(order,r){
+  if(!r||!r.isBody)return [];
+  var ls=quoteEmphLines(order),e=null;
+  for(var i=0;i<ls.length;i++)if('L'+ls[i].id===r.rkey){e=ls[i];break;}
+  var name=String(r.name==null?'':r.name);
+  var cands=e?[e.label,e.size]:ls.map(function(x){return x.label;});
+  for(var k=0;k<cands.length;k++){var at=name.indexOf(cands[k]);if(at>=0)return [[at,at+cands[k].length]];}
+  return [];
+}
+/* 文字ごとに [文字列, 黄色(別案の違い), 青太字] の塊へ分ける */
+function qePieces(text,segs,ranges){
+  text=String(text==null?'':text);
+  var n=text.length,em=[],df=[],out=[];
+  (ranges||[]).forEach(function(rg){for(var a=rg[0];a<rg[1]&&a<n;a++)em[a]=true;});
+  if(segs){var p=0;segs.forEach(function(sg){var L=String(sg[0]).length;for(var a=0;a<L;a++)df[p+a]=!!sg[1];p+=L;});}
+  for(var c=0;c<n;c++){var A=!!em[c],B=!!df[c],last=out[out.length-1];if(last&&last[1]===B&&last[2]===A)last[0]+=text[c];else out.push([text[c],B,A]);}
+  return out;
+}
+function qePiecesHtml(pc){return pc.map(function(x){var c=(x[1]?'df':'')+(x[2]?(x[1]?' qe':'qe'):'');return c?'<span class="'+c+'">'+x[0]+'</span>':x[0];}).join('');}
+function qePiecesEl(pc){return pc.map(function(x,i){var st=(x[1]&&x[2])?Object.assign({},ALT_DF_ST,QE_ST):x[1]?ALT_DF_ST:x[2]?QE_ST:null;return h('span',{key:i,style:st},x[0]);});}
+function qeNameSegs(r){var d=r&&r._df;if(!d)return null;if(d.all)return [[String(r.name==null?'':r.name),true]];return d.segs||null;}
+function qeNameHtml(order,r,on){
+  var rg=on?quoteNameEmphRanges(order,r):[];
+  return rg.length?qePiecesHtml(qePieces(r.name,qeNameSegs(r),rg)):altNameHtml(r);
+}
+function qeNameEl(order,r,on){
+  var rg=on?quoteNameEmphRanges(order,r):[];
+  return rg.length?qePiecesEl(qePieces(r.name,qeNameSegs(r),rg)):altNameEl(r);
+}
+function qeSubjHtml(order,subject,altSubj,on){
+  var t=altSubj?altSubj.map(function(x){return x[0];}).join(''):subject;
+  var rg=on?quoteSubjEmphRanges(order,t):[];
+  return rg.length?qePiecesHtml(qePieces(t,altSubj,rg)):(altSubj?altSegsHtml(altSubj):subject);
+}
+function qeSubjEl(order,subject,altSubj,on){
+  var t=altSubj?altSubj.map(function(x){return x[0];}).join(''):subject;
+  var rg=on?quoteSubjEmphRanges(order,t):[];
+  return rg.length?qePiecesEl(qePieces(t,altSubj,rg)):(altSubj?altSegsEl(altSubj):subject);
+}
 /* 1つの案が仮押さえ以降へ進んだら、同じグループの「見積作成」の案を失注にする（在庫は押さえていないので動かない）。
    失注を取り消した案（altKeep）はもう自動では失注にしない。戻り値 {lost:[番号],busy:[ほかにも進んでいる案]} */
 function altSettle(o,who){
@@ -14003,10 +14073,19 @@ function QuoteEditPanel(p){
             h('div',{style:{fontSize:10,fontWeight:700,color:'var(--nv)',marginBottom:4}},'✎ 見積書の直接編集（変更は即プレビューに反映・保存されます）'),
             /* v18.63 修正12の再修正①: 編集欄の並びを見積書の上から順（件名・担当者→納期・有効期限・受渡地→
                支払条件→明細の備考→送料→値引き→全体備考）に揃える。 */
-            h('div',{style:{display:'grid',gridTemplateColumns:'2fr 1fr',gap:6,marginBottom:4}},
+            h('div',{style:{display:'grid',gridTemplateColumns:AG?'2fr 1fr':'2fr 1fr 1fr',gap:6,marginBottom:4}},
               h('div',null,h('label',{style:EL},'件名（空欄で自動生成: 商品名・サイズ・台数）'),h('input',{className:'inp',value:qo.subject||'',onChange:function(e){updQ({subject:e.target.value});}})),
-              AG?null:h('div',null,h('label',{style:EL},'LEC担当者（空欄=エンド納品先の弊社担当→顧客の弊社担当）'),h('input',{className:'inp',value:qo.salesPersonOverride||'',onChange:function(e){updQ({salesPersonOverride:e.target.value});}}))
+              AG?null:h('div',null,h('label',{style:EL},'LEC担当者（空欄=エンド納品先の弊社担当→顧客の弊社担当）'),h('input',{className:'inp',value:qo.salesPersonOverride||'',onChange:function(e){updQ({salesPersonOverride:e.target.value});}})),
+              /* v20.64 ②: 見積日の手修正（空欄＝出力した日） */
+              AG?null:h('div',{'data-qdate':'1'},h('label',{style:EL},'見積日（空欄＝出力した日）'),
+                h('div',{style:{display:'flex',gap:3}},
+                  h('input',{type:'date',className:'inp',value:qo.quoteDate||'',onChange:function(e){updQ({quoteDate:e.target.value||''});}}),
+                  qo.quoteDate?h('button',{className:'btn btn-xs btn-ol',title:'手で入れた見積日を消して、出力した日に戻します',onClick:function(){updQ({quoteDate:''});}},'×'):null))
             ),
+            /* v20.64 ①: 件名・本体の商品名称・数量を青の太字（既定で付ける） */
+            AG?null:h('label',{'data-qemph':'1',style:{display:'flex',alignItems:'center',gap:5,fontSize:9,fontWeight:600,cursor:'pointer',marginBottom:4}},
+              h('input',{type:'checkbox',checked:!qo.noEmph,onChange:function(e){updQ({noEmph:!e.target.checked});}}),
+              '件名の「サイズ・台数」・本体の商品名称の「サイズ」・本体の数量を',h('span',{style:QE_ST},'青の太字'),'にする'),
             /* v18.72 修正17⑱: 会社名の下に代表者名を入れる（必要に応じてなのでチェックボックスで切替） */
             AG?null:h('div',{style:{marginBottom:4,padding:'4px 6px',background:'#fff',border:'1px solid var(--g200)',borderRadius:4}},
               h('label',{style:{display:'flex',alignItems:'center',gap:5,fontSize:9,fontWeight:600,cursor:'pointer'}},
@@ -16803,6 +16882,7 @@ function QuotePreview(p){
   }
   if(dvP)rows=docRowRemarkApply(rows,dvP);/* v19.76: 明細の行の備考の手修正（印刷用HTMLと同じ） */
   var altDP=(dt==='quote'&&invSheetP==null)?altQuoteDiff(o,rows):null;/* v20.57: 別案の色付け（印刷用HTMLと同じ） */
+  var qeOnP=quoteEmphOn(o,dt)&&invSheetP==null;/* v20.64 */
   if(altDP)rows=altDP.rows;
   var altDPit=altDP?altDiffItems(altDP):[];
   /* v20.59: 主な違いは下の罫線と備考の間（印刷用HTMLと同じ） */
@@ -16889,7 +16969,7 @@ function QuotePreview(p){
       ):h('div',{style:{display:'grid',gridTemplateColumns:'3fr 2fr',gap:'2px 16px',fontSize:11,border:'1px solid #ccc',padding:'6px 10px',marginBottom:10}},
         [
           /* v18.93 修正26②: 3帳票は dvP（✎手修正つきの値）、見積書は従来どおりの自動値 */
-          h('div',{key:'q1','data-altsubj':(altDP&&altDP.subj)?'1':null},h('b',null,'件名: '),dvP?dvP.subject:((altDP&&altDP.subj)?altSegsEl(altDP.subj):subject)),/* v20.63 */
+          h('div',{key:'q1','data-altsubj':(altDP&&altDP.subj)?'1':null,'data-qsubj':'1'},h('b',null,'件名: '),dvP?dvP.subject:qeSubjEl(o,subject,(altDP&&altDP.subj)||null,qeOnP)),/* v20.63・v20.64 */
           h('div',{key:'q2'},h('b',null,'担当者: '),dvP?dvP.staff:salesP2),
           h('div',{key:'q3'},h('b',null,cfg.dateLabel+': '),dvP?dvP.date:docDateOf(o,dt)),
           h('div',{key:'q4'},h('b',null,'伝票コード: '),dvP?dvP.slip:slipCode),
@@ -16946,7 +17026,7 @@ function QuotePreview(p){
           h('tbody',null,[].concat.apply([],rows.map(function(r){
             var els=[];
             if(r.configNote){els.push(h('tr',{key:'cfg-'+r.no},h('td',{style:cs},''),h('td',{colSpan:6,style:altCellSt(r,'cfg',Object.assign({},cs,{fontWeight:600}))},r.configNote)));}
-            els.push(h('tr',{key:r.no},h('td',{style:cs},r.code),h('td',{style:r._df&&r._df.all?altCellSt(r,'all',cs):cs},altNameEl(r)),h('td',{style:altCellSt(r,'qty',Object.assign({},cs,{textAlign:'center'}))},r.qty),h('td',{style:Object.assign({},cs,{textAlign:'center'})},r.unit),h('td',{style:altCellSt(r,'price',Object.assign({},cs,{textAlign:'right'}))},r.price===''?'':fm(r.price)),h('td',{style:altCellSt(r,'amount',Object.assign({},cs,{textAlign:'right',color:r.amount<0?'#B91C1C':''}))},r.amount===''?'':fm(r.amount)),h('td',{style:Object.assign({},cs,{fontSize:8.5,whiteSpace:'nowrap'})},r.remark||'')));
+            els.push(h('tr',{key:r.no},h('td',{style:cs},r.code),h('td',{style:r._df&&r._df.all?altCellSt(r,'all',cs):cs},qeNameEl(o,r,qeOnP)),h('td',{style:altCellSt(r,'qty',Object.assign({},cs,{textAlign:'center'}))},(qeOnP&&r.isBody&&r.qty!=='')?h('span',{style:QE_ST},r.qty):r.qty),h('td',{style:Object.assign({},cs,{textAlign:'center'})},r.unit),h('td',{style:altCellSt(r,'price',Object.assign({},cs,{textAlign:'right'}))},r.price===''?'':fm(r.price)),h('td',{style:altCellSt(r,'amount',Object.assign({},cs,{textAlign:'right',color:r.amount<0?'#B91C1C':''}))},r.amount===''?'':fm(r.amount)),h('td',{style:Object.assign({},cs,{fontSize:8.5,whiteSpace:'nowrap'})},r.remark||'')));
             /* v18.73 修正17の追加: 扉色が複数のときは本体行の下に色ごとの行を出す */
             if(r.colorNote){els.push(h('tr',{key:'col-'+r.no},h('td',{style:cs},''),h('td',{colSpan:6,style:altCellSt(r,'color',Object.assign({},cs,{fontWeight:600}))},r.colorNote)));}
             return els;
