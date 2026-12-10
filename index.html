@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.68（見込み案件の受注: 案件番号を検索・未登録なら在庫確認・見積へ・No を振り直し）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.69（見込み案件の一覧を No の順に）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -24495,9 +24495,10 @@ function prosMonthOf(x){
 /* v20.68: No は Excel の番号を使わず 1 から振る。新しく追加したら一番大きい番号の次 */
 function prosNextNo(list){var m=0;(list||[]).forEach(function(x){var n=parseInt(x.no,10);if(String(n)===String(x.no)&&n>m)m=n;});return String(m+1);}
 function prosNoNum(no){var m=String(no||'').match(/\d+/);return m?parseInt(m[0],10):9999;}
+/* v20.69: 一覧は No の順（上から 1,2,3…）。以前は納品月→No の順で、No が 11→20→12 と飛んで見えた。
+   No は取込時に納品月の順で振ってあり、新しく追加した案件は一番下（次の番号）に付く */
 function prosSortList(l){
   return l.slice().sort(function(a,b){
-    var ma=prosMonthOf(a)||'9999',mb=prosMonthOf(b)||'9999';if(ma!==mb)return ma<mb?-1:1;
     var na=prosNoNum(a.no),nb=prosNoNum(b.no);if(na!==nb)return na-nb;
     return String(a.no)<String(b.no)?-1:1;
   });
