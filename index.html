@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.67（トレーニングモードでも見込み案件を表示）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.68（見込み案件の受注: 案件番号を検索・未登録なら在庫確認・見積へ・No を振り直し）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -7292,7 +7292,7 @@ function resolveEditor(allKeys,users,overrideName,myKey,currentPrimary){
 /* ========== DATA PERSISTENCE (localStorage) ========== */
 var LS_KEYS={orders:'lec_orders',nextON:'lec_nextON',stk:'lec_stk',held:'lec_held',incoming:'lec_incoming',nextIncId:'lec_nextIncId',editLog:'lec_editLog',custs:'lec_custs',users:'lec_users'};
 function saveUsers(){try{lsSet(LS_KEYS.users,JSON.stringify(USERS));}catch(e){console.warn('saveUsers failed',e);}}
-function saveOrders(){try{lsSet(LS_KEYS.orders,JSON.stringify(ORDERS));lsSet(LS_KEYS.nextON,String(nextON));}catch(e){console.warn('saveOrders failed',e);}}
+function saveOrders(){try{lsSet(LS_KEYS.orders,JSON.stringify(ORDERS));lsSet(LS_KEYS.nextON,String(nextON));}catch(e){console.warn('saveOrders failed',e);}try{if(typeof PROS_PENDING!=='undefined'&&PROS_PENDING)prosPendingCheck();}catch(e){}/* v20.68 */}
 /* ========== v18.54 修正８①: 販売単価・仕入単価・棚卸単価マスタ ==========
    「マスタ＿販売単価・原価.csv」(商品コード,商品名称,タイプ,商品区分,仕入単価,棚卸単価,販売単価) を取り込んで保持する。
    ・販売単価 … 見積書の単価（従来は SIZES の一律8300だったため金額が実態と合っていなかった）
@@ -13151,6 +13151,7 @@ function App(){
        後発ログインによるロック(lockReadOnly)と営業ロール込みの読み取り専用(isReadOnly)を分けて渡す。
        削除・顧客一括取込は従来どおり isReadOnly（＝営業は不可）で制限。 */
     /* v18.39: 顧客の追加・編集をクラウド保存するため userName を渡す（保存者の記録に使用） */
+    SPRING?h(ProsPendingBar):null,/* v20.68: 見込み案件の受注として登録中の帯 */
     h(CustPage,{tab:tab[0],selectCust:function(c){cust[1](c);custPick[1](custPick[0]+1);tab[1]('inv');},setTab:function(t){tab[1](t);},isReadOnly:effRO,lockReadOnly:isReadOnly[0],salesView:roleReadOnly,userName:userName[0]}),
     h(InvPage,{tab:tab[0],selCust:cust[0],custPick:custPick[0],setTab:function(t){tab[1](t);},toast:showToast,bump:function(){bump[1](bump[0]+1);},userName:userName[0],isReadOnly:effRO,lockReadOnly:isReadOnly[0],salesView:roleReadOnly,repeatOrder:repeatOrder[0],clearRepeat:function(){repeatOrder[1](null);},editOrder:editOrder[0],clearEditOrder:function(){editOrder[1](null);},requestRepeat:function(o){repeatOrder[1](o);},requestEdit:function(o){editOrder[1](o);}/* v19.90: 修正前に戻すで読み込み直す */}),
     h(OrdersPage,{tab:tab[0],toast:showToast,ver:bump[0],userName:userName[0],bump:function(){bump[1](bump[0]+1);},isReadOnly:effRO,setTab:function(t){tab[1](t);},setCust:function(c){cust[1](c);},requestRepeat:function(o){repeatOrder[1](o);},requestEdit:function(o){editOrder[1](o);}}),
@@ -18775,7 +18776,7 @@ function OrdersPage(p){
     altCmp[0]?h(AltCompareModal,{no:altCmp[0],onClose:function(){altCmp[1](null);},toast:p.toast,userName:p.userName,bump:p.bump}):null,/* v20.57 */
     /* v20.08 春先: 作業カレンダー（案件一覧の代わりに出す） */
     (SPRING&&baseTab[0]==='cal')?h(WorkCalendar,{initBase:calInit.current,onOpen:function(o,wid){workReg[1]({order:o,focus:wid});}}):null,
-    (SPRING&&baseTab[0]==='pros')?h(ProspectsPanel,{userName:p.userName,toast:p.toast}):null,/* v20.66 */
+    (SPRING&&baseTab[0]==='pros')?h(ProspectsPanel,{userName:p.userName,toast:p.toast,setTab:p.setTab,setCust:p.setCust}):null,/* v20.66 */
     h('div',{className:'card',style:(baseTab[0]==='cal'||baseTab[0]==='pros')?{display:'none'}:undefined},
       h('div',{className:'chd'},h('h3',null,(baseTab[0]==='done'?'納品完了':baseTab[0]==='lost'?'失注':baseTab[0]==='all'?'案件管理':('案件管理 — '+orderBaseLabel(baseTab[0])))+'（'+fl.length+'/'+(baseTab[0]==='done'?tabCount.done:baseTab[0]==='lost'?tabCount.lost:tabCount.all)+'件）'),
         h('div',{style:{display:'flex',gap:3,flexWrap:'wrap',alignItems:'center'}},
@@ -24491,6 +24492,8 @@ function prosMonthOf(x){
   if(x.month)return x.month;
   var m=String(x.delivery||'').match(/(\d{4})\D+(\d{1,2})/);return m?(m[1]+'-'+('0'+m[2]).slice(-2)):'';
 }
+/* v20.68: No は Excel の番号を使わず 1 から振る。新しく追加したら一番大きい番号の次 */
+function prosNextNo(list){var m=0;(list||[]).forEach(function(x){var n=parseInt(x.no,10);if(String(n)===String(x.no)&&n>m)m=n;});return String(m+1);}
 function prosNoNum(no){var m=String(no||'').match(/\d+/);return m?parseInt(m[0],10):9999;}
 function prosSortList(l){
   return l.slice().sort(function(a,b){
@@ -24540,7 +24543,7 @@ function ProspectsPanel(p){
     h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
       h('div',{style:{fontSize:15,fontWeight:800,color:SPRING_PINK}},'📋 見込み案件（'+fy+'年度・未確定）'),
       h('button',{className:'btn btn-xs btn-ol',disabled:busy[0],onClick:load},busy[0]?'読み込み中…':'🔄 最新を読み込む'),
-      canEdit?h('button',{className:'btn btn-xs btn-nv','data-prosadd':1,onClick:function(){edit[1]({id:'pr_'+Date.now(),no:'',name:'',delivery:'',month:'',note:'',lockNote:'',status:'見込み',wh:'',items:{},hist:[],_new:true});}},'＋ 見込み案件を追加'):null,
+      canEdit?h('button',{className:'btn btn-xs btn-nv','data-prosadd':1,onClick:function(){edit[1]({id:'pr_'+Date.now(),no:prosNextNo(L),name:'',delivery:'',month:'',note:'',lockNote:'',status:'見込み',wh:'',items:{},hist:[],_new:true});}},'＋ 見込み案件を追加'):null,
       canEdit?null:h('span',{style:{fontSize:11,color:'var(--g500)'}},'（見るだけ。直せるのは春先の担当・管理者）')
     ),
     h('div',{style:{fontSize:11,color:'var(--g500)',marginTop:4,lineHeight:1.7}},
@@ -24582,23 +24585,84 @@ function ProspectsPanel(p){
           ));
       }))
     )),
-    won[0]?h(Modal,{show:true,title:'受注にする — '+won[0].x.name,w:520,onClose:function(){won[1](null);},
-      footer:h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end'}},
-        h('button',{className:'btn btn-ol',onClick:function(){won[1](null);}},'キャンセル'),
-        h('button',{className:'btn btn-nv','data-proswonok':1,onClick:function(){var w=won[0];won[1](null);save(Object.assign({},w.x,{status:'受注',orderNo:w.no}),false,'受注にした'+(w.no?'（'+w.no+'）':''));}},'受注にする'))},
-      h('div',{style:{fontSize:12,lineHeight:1.8}},
-        '春先の案件として登録した案件番号を選んでください（後からでも選べます）。受注にすると、春先の必要部材の「見込み案件」からは外れます（登録した案件の側で数えるため）。'),
-      h('select',{'data-proswonno':1,value:won[0].no,onChange:function(e){won[1](Object.assign({},won[0],{no:e.target.value}));},style:{fontSize:12,marginTop:6,width:'100%'}},
-        h('option',{value:''},'（案件番号は後で）'),
-        (SPRING?ORDERS:((OTHER_SIDE&&OTHER_SIDE.orders)||[])).filter(function(o){return !isLostOrder(o);}).slice().sort(function(a,b){return a.no<b.no?1:-1;}).map(function(o){
-          var c=(CUSTS||[]).find(function(z){return z.id===o.cid;});
-          return h('option',{key:o.no,value:o.no},o.no+'　'+(c?c.name:'')+(o.endUser&&o.endUser.name?'（'+o.endUser.name+'）':''));
-        }))
-    ):null,
+    won[0]?h(ProsWonModal,{x:won[0].x,onClose:function(){won[1](null);},
+      onLink:function(no){var x=won[0].x;won[1](null);save(Object.assign({},x,{status:'受注',orderNo:no}),false,'受注にした（'+no+'）');},
+      onRegister:function(c){/* v20.68: まだ案件登録していない → 在庫確認・見積へ。登録したら自動で紐づける */
+        var x=won[0].x;won[1](null);prosPendingStart(fy,x,me);
+        if(c&&p.setCust){p.setCust(c);p.setTab&&p.setTab('inv');}else{p.setTab&&p.setTab('cust');}
+      }}):null,
     edit[0]?h(ProspectEditModal,{item:edit[0],canEdit:canEdit,busy:busy[0],onClose:function(){edit[1](null);},
       onSave:function(it,txt){edit[1](null);var x=Object.assign({},it);delete x._new;save(x,false,txt);},
       onDelete:function(it){edit[1](null);save(it,true,'');}}):null
   );
+}
+/* v20.68: 受注にする画面。①登録済みの春先の案件番号を入力して検索・選ぶ ②まだ案件登録していない → 顧客を選んで在庫確認・見積へ */
+function prosOrderText(o){
+  var c=(CUSTS||[]).find(function(z){return z.id===o.cid;});
+  return o.no+'　'+(c?c.name:'')+(o.endUser&&o.endUser.name?'（'+o.endUser.name+'）':'')+(o.subject?'　'+o.subject:'');
+}
+function ProsWonModal(p){
+  var mode=us('link'),q=us(''),sel=us(''),cq=us(p.x.name||''),csel=us(null);
+  var all=(SPRING?ORDERS:((OTHER_SIDE&&OTHER_SIDE.orders)||[])).filter(function(o){return !isLostOrder(o)&&o.kind!=='transfer';}).slice().sort(function(a,b){return a.no<b.no?1:-1;});
+  var s=q[0].trim().toLowerCase();
+  var hits=all.filter(function(o){return !s||prosOrderText(o).toLowerCase().indexOf(s)>=0;}).slice(0,40);
+  var cs=cq[0].trim().toLowerCase();
+  var chits=cs?(CUSTS||[]).filter(function(c){return (String(c.name||'')+' '+String(c.kana||'')+' '+String(c.address||'')).toLowerCase().indexOf(cs)>=0;}).slice(0,30):[];
+  var row={padding:'4px 8px',fontSize:12,cursor:'pointer',borderBottom:'1px solid var(--g100)'};
+  var tabB=function(k,l){var on=mode[0]===k;return h('button',{key:k,'data-proswonmode':k,className:'btn btn-xs',onClick:function(){mode[1](k);},style:{background:on?SPRING_PINK:'#fff',color:on?'#fff':SPRING_PINK,border:'1px solid '+SPRING_PINK,fontWeight:on?800:600}},l);};
+  return h(Modal,{show:true,title:'受注にする — '+(p.x.name||''),w:620,onClose:p.onClose,
+    footer:h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end'}},
+      h('button',{className:'btn btn-ol',onClick:p.onClose},'キャンセル'),
+      mode[0]==='link'?h('button',{className:'btn btn-nv','data-proswonok':1,disabled:!sel[0],onClick:function(){p.onLink(sel[0]);}},'この案件番号で受注にする')
+        :h('button',{className:'btn btn-nv','data-proswonreg':1,onClick:function(){p.onRegister(csel[0]);}},csel[0]?'在庫確認・見積へ進む':'顧客選択の画面へ進む'))},
+    h('div',{style:{display:'flex',gap:6,marginBottom:8}},tabB('link','登録済みの案件と紐づける'),tabB('reg','まだ案件登録していない')),
+    mode[0]==='link'?h('div',null,
+      h('div',{style:{fontSize:12,lineHeight:1.7}},'案件番号・顧客名・件名の一部を入れて探し、選んでください。'),
+      h('input',{type:'text','data-proswonq':1,autoFocus:true,value:q[0],placeholder:'例: S120 ／ 日大山形',onChange:function(e){q[1](e.target.value);sel[1]('');},style:{fontSize:13,padding:'4px 8px',width:'100%',boxSizing:'border-box',marginTop:4}}),
+      h('div',{style:{maxHeight:260,overflowY:'auto',border:'1px solid var(--g200)',borderRadius:6,marginTop:6}},
+        hits.length?hits.map(function(o){var on=sel[0]===o.no;return h('div',{key:o.no,'data-proswonhit':o.no,onClick:function(){sel[1](o.no);},style:Object.assign({},row,{background:on?'#FDF2F8':undefined,fontWeight:on?800:400})},(on?'✔ ':'')+prosOrderText(o)+'　'+(o.status||''));})
+          :h('div',{style:{padding:8,fontSize:12,color:'var(--g500)'}},'見つかりません。まだ登録していなければ「まだ案件登録していない」へ。')))
+    :h('div',null,
+      h('div',{style:{fontSize:12,lineHeight:1.7}},'顧客を選ぶと「在庫確認・見積」の画面へ進みます。そこで見積・仮押さえをして案件を登録すると、この見込み案件は自動で「受注」になり、案件番号が紐づきます。',
+        h('br'),'顧客がまだ登録されていなければ、選ばずに進むと「顧客選択」の画面へ行きます（顧客を登録して進めてください）。'),
+      h('input',{type:'text','data-proswoncq':1,value:cq[0],placeholder:'顧客名で検索',onChange:function(e){cq[1](e.target.value);csel[1](null);},style:{fontSize:13,padding:'4px 8px',width:'100%',boxSizing:'border-box',marginTop:4}}),
+      h('div',{style:{maxHeight:220,overflowY:'auto',border:'1px solid var(--g200)',borderRadius:6,marginTop:6}},
+        chits.length?chits.map(function(c){var on=csel[0]&&csel[0].id===c.id;return h('div',{key:c.id,'data-proswonc':c.id,onClick:function(){csel[1](c);},style:Object.assign({},row,{background:on?'#FDF2F8':undefined,fontWeight:on?800:400})},(on?'✔ ':'')+c.name+(c.address?'　'+c.address:''));})
+          :h('div',{style:{padding:8,fontSize:12,color:'var(--g500)'}},cs?'該当する顧客がありません（顧客選択の画面で登録してください）':'顧客名を入れてください')))
+  );
+}
+/* v20.68: 「まだ案件登録していない」で在庫確認・見積へ進んだ見込み案件。次にこの人が春先で新しい案件を作ったら、その案件番号で受注にする */
+var PROS_PENDING=null;
+function prosPendingStart(fy,x,by){
+  var before={};(ORDERS||[]).forEach(function(o){before[o.no]=1;});
+  PROS_PENDING={fy:fy,id:x.id,item:JSON.parse(JSON.stringify(x)),by:by||'',before:before};
+  try{window.dispatchEvent(new Event('pros-pending'));}catch(e){}
+}
+function prosPendingCancel(){PROS_PENDING=null;try{window.dispatchEvent(new Event('pros-pending'));}catch(e){}}
+var PROS_LINKED=null;
+function prosPendingCheck(){
+  var P=PROS_PENDING;if(!P||!SPRING)return;
+  var o=(ORDERS||[]).find(function(z){return z&&!P.before[z.no]&&z.kind!=='transfer'&&z.createdBy===P.by;});
+  if(!o)return;
+  PROS_PENDING=null;
+  var cur=((PROS_CACHE[P.fy]||{list:[]}).list.find(function(z){return z.id===P.id;}))||P.item;
+  var at=spnYmdHm(new Date()),by=userDisplayName(P.by)||P.by||'';
+  var it=Object.assign({},cur,{status:'受注',orderNo:o.no,updatedAt:at,updatedBy:by,hist:(cur.hist||[]).concat([{at:at,by:by,txt:'案件を登録して受注にした（'+o.no+'）'}])});
+  PROS_LINKED={name:cur.name,no:o.no};
+  prosSave(P.fy,it,false,P.by,function(){try{window.dispatchEvent(new Event('pros-pending'));}catch(e){}});
+}
+/* 画面の上に出す帯（登録中・紐づけた） */
+function ProsPendingBar(){
+  var v=us(0);
+  ue(function(){var f=function(){v[1](function(x){return x+1;});};window.addEventListener('pros-pending',f);return function(){window.removeEventListener('pros-pending',f);};},[]);
+  var st={margin:'6px 12px',padding:'6px 12px',borderRadius:8,fontSize:12,fontWeight:700,display:'flex',gap:8,alignItems:'center'};
+  if(PROS_PENDING)return h('div',{'data-prospending':1,style:Object.assign({},st,{background:'#FDF2F8',border:'1px solid '+SPRING_PINK,color:SPRING_PINK})},
+    '📋 見込み案件「'+(PROS_PENDING.item.no?PROS_PENDING.item.no+' ':'')+PROS_PENDING.item.name+'」の受注として案件を登録中です。見積・仮押さえで案件を登録すると、自動で受注にして案件番号を紐づけます。',
+    h('button',{className:'btn btn-xs btn-ol',onClick:prosPendingCancel},'やめる'));
+  if(PROS_LINKED)return h('div',{'data-proslinked':1,style:Object.assign({},st,{background:'#F0FFF4',border:'1px solid #9AE6B4',color:'#276749'})},
+    '✅ 見込み案件「'+PROS_LINKED.name+'」を受注にして、'+PROS_LINKED.no+' と紐づけました。',
+    h('button',{className:'btn btn-xs btn-ol',onClick:function(){PROS_LINKED=null;v[1](v[0]+1);}},'閉じる'));
+  return null;
 }
 function ProspectEditModal(p){
   var d=us(p.item),add=us(''),addQ=us('');
@@ -24632,7 +24696,7 @@ function ProspectEditModal(p){
       h('button',{className:'btn btn-ol',onClick:p.onClose},RO?'閉じる':'キャンセル'),
       RO?null:h('button',{className:'btn btn-nv','data-prossave':1,disabled:p.busy||!(x.name||'').trim()||(!p.item._new&&!ch.length),onClick:function(){p.onSave(d[0],p.item._new?'追加した':ch.join('／'));}},'💾 保存'))},
     h('div',{style:{display:'grid',gridTemplateColumns:'90px 1fr 150px 120px',gap:'0 10px'}},
-      h('label',null,h('span',{style:lb},'No'),h('input',{value:x.no||'',disabled:RO,'data-prosno':1,onChange:function(e){set('no',e.target.value);},style:inp})),
+      h('label',null,h('span',{style:lb},'No'),h('input',{value:x.no||'',disabled:true,'data-prosno':1,title:'No は自動で付きます',style:inp})),
       h('label',null,h('span',{style:lb},'案件名'),h('input',{value:x.name||'',disabled:RO,'data-prosname':1,onChange:function(e){set('name',e.target.value);},style:inp})),
       h('label',null,h('span',{style:lb},'納品予定'),h('input',{value:x.delivery||'',disabled:RO,placeholder:'例: 2027/4月','data-prosdl':1,onChange:function(e){var v=e.target.value,m=v.match(/(\d{4})\D+(\d{1,2})/);var n=Object.assign({},d[0],{delivery:v,month:m?(m[1]+'-'+('0'+m[2]).slice(-2)):''});d[1](n);},style:inp})),
       h('label',null,h('span',{style:lb},'倉庫'),h('select',{value:x.wh||'',disabled:RO,onChange:function(e){set('wh',e.target.value);},style:inp},PROS_WHS.map(function(a){return h('option',{key:a[0],value:a[0]},a[1]);})))
