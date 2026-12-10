@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.64（見積書の件名・本体の商品名称・数量を青の太字・見積日の手修正）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.66（春先の見込み案件（未確定）・春先の必要部材に見込みを含める）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -18739,7 +18739,7 @@ function OrdersPage(p){
             title:'入金期日の'+PAY_ALERT_BDAYS+'営業日前を過ぎても入金確認のチェックが無い案件'},'⚠ '+payAlertCount):null);
       }),
       /* 担当者が未登録／ユーザー管理に無い案件は拠点を判定できないため、「全案件」タブにだけ出す旨を明示する */
-      (baseTab[0]!=='done'&&baseTab[0]!=='cal'&&tabCount.nobase>0)?h('span',{style:{fontSize:9,color:'#975a16',marginLeft:8,marginBottom:4},
+      (baseTab[0]!=='done'&&baseTab[0]!=='cal'&&baseTab[0]!=='pros'&&tabCount.nobase>0)?h('span',{style:{fontSize:9,color:'#975a16',marginLeft:8,marginBottom:4},
         title:'顧客登録の「弊社営業担当」が未設定、またはユーザー管理にその担当者の拠点が登録されていない案件です。顧客登録で担当者を設定すると拠点タブに振り分けられます'},
         '※ 拠点未判定 '+fm(tabCount.nobase)+'件は「全案件」タブにのみ表示されます'):null,
       /* v20.11: 倉庫間移動の登録（出荷指示書つき） */
@@ -18750,10 +18750,16 @@ function OrdersPage(p){
           marginLeft:6,padding:'6px 16px',fontSize:11,fontWeight:baseTab[0]==='cal'?900:700,cursor:'pointer',
           border:'1px solid '+SPRING_PINK,borderBottom:baseTab[0]==='cal'?'3px solid '+SPRING_PINK:'1px solid '+SPRING_PINK,
           background:baseTab[0]==='cal'?'#fff':'#FDF2F8',color:SPRING_PINK,borderRadius:'6px 6px 0 0',marginBottom:-2
-        }},'📅 作業カレンダー'):null
+        }},'📅 作業カレンダー'):null,
+      /* v20.66 春先: 見込み案件（未確定）。案件一覧の代わりに出す */
+      SPRING?h('button',{key:'pros','data-prostab':1,title:'まだ確定していない春先の案件（見込み）。見積番号・仮押さえ・売上には入りません',onClick:function(){baseTab[1]('pros');},style:{
+          marginLeft:6,padding:'6px 16px',fontSize:11,fontWeight:baseTab[0]==='pros'?900:700,cursor:'pointer',
+          border:'1px solid '+SPRING_PINK,borderBottom:baseTab[0]==='pros'?'3px solid '+SPRING_PINK:'1px solid '+SPRING_PINK,
+          background:baseTab[0]==='pros'?'#fff':'#FDF2F8',color:SPRING_PINK,borderRadius:'6px 6px 0 0',marginBottom:-2
+        }},'📋 見込み案件'):null
     ),
     /* v19.44 春先: 倉庫の切替と、いま誰が編集できるか */
-    (SPRING&&baseTab[0]!=='cal')?h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',margin:'0 0 6px',padding:'5px 10px',background:'#FDF2F8',border:'1px solid #F9A8D4',borderRadius:8,fontSize:11}},
+    (SPRING&&baseTab[0]!=='cal'&&baseTab[0]!=='pros')?h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',margin:'0 0 6px',padding:'5px 10px',background:'#FDF2F8',border:'1px solid #F9A8D4',borderRadius:8,fontSize:11}},
       h('b',{style:{color:SPRING_PINK}},'🌸 倉庫'),
       [['all','すべて'],['amago','🏭 尼高・関西'],['main','それ以外（混在を含む）']].map(function(t){
         var on=whGrp[0]===t[0];
@@ -18769,7 +18775,8 @@ function OrdersPage(p){
     altCmp[0]?h(AltCompareModal,{no:altCmp[0],onClose:function(){altCmp[1](null);},toast:p.toast,userName:p.userName,bump:p.bump}):null,/* v20.57 */
     /* v20.08 春先: 作業カレンダー（案件一覧の代わりに出す） */
     (SPRING&&baseTab[0]==='cal')?h(WorkCalendar,{initBase:calInit.current,onOpen:function(o,wid){workReg[1]({order:o,focus:wid});}}):null,
-    h('div',{className:'card',style:baseTab[0]==='cal'?{display:'none'}:undefined},
+    (SPRING&&baseTab[0]==='pros')?h(ProspectsPanel,{userName:p.userName,toast:p.toast}):null,/* v20.66 */
+    h('div',{className:'card',style:(baseTab[0]==='cal'||baseTab[0]==='pros')?{display:'none'}:undefined},
       h('div',{className:'chd'},h('h3',null,(baseTab[0]==='done'?'納品完了':baseTab[0]==='lost'?'失注':baseTab[0]==='all'?'案件管理':('案件管理 — '+orderBaseLabel(baseTab[0])))+'（'+fl.length+'/'+(baseTab[0]==='done'?tabCount.done:baseTab[0]==='lost'?tabCount.lost:tabCount.all)+'件）'),
         h('div',{style:{display:'flex',gap:3,flexWrap:'wrap',alignItems:'center'}},
           /* v18.48 修正６②: 検索対象からアイテムを外し担当者を追加したため、プレースホルダの文言も差し替える */
@@ -24405,9 +24412,258 @@ function spnBuildXlsx(R,D,fy,at,hist){
   return spnBook(sheets,st);
 }
 /* ---------- 画面 ---------- */
+/* ===== v20.66 春先の見込み案件（未確定）（2026-12-10 ユーザー「2027年2〜4月の未確定案件をシステムの中で別で管理したい」） =====
+   ・これまで Excel（2027年向け_未確定案件一覧_提出用まとめ）で持っていた未確定の案件を、春先モードの案件管理の「📋 見込み案件」タブで持つ。
+     Excel での管理はやめる（取込ボタンは作らない。12/9 の Excel の 25件は Claude が一度だけ書き込んだ。グレー＝失注と、2〜4月以外の4件は入れていない）。
+   ・本物の案件とは混ぜない: 見積番号・仮押さえ・売上集計には入れない。データはクラウドの別の行 'spring{年度}-prospects'（list）。
+   ・1件＝部材ごとの数（Excel と同じ持ち方。キーは春先の必要部材と同じ spnK）。「MかL」のような別案も1件ずつ（必要部材には両方数える）。
+   ・状態: 見込み／受注（春先の案件番号と紐づけ）／失注。「🌸 春先の必要部材」で「見込み案件を含める」にすると、状態が見込みのものを足して計算する。
+   ・倉庫は取り込んだあとに画面で入れる（未入力は春先の必要部材で本社に数える）。
+   ・直せる人は春先と同じ（尼高・それ以外の担当、管理者、中辻）。編集の先勝ちとは関係なく、保存は1件ずつ最新に重ねる。 */
+var PROS_STATUS=['見込み','受注','失注'];
+var PROS_WHS=[['','未定'],['kashiwa','新柏'],['amago','尼高'],['sapporo','札幌'],['honsha','本社']];
+var PROS_CACHE={};
+function prosRowId(fy){return 'spring'+fy+'-prospects';}
+function prosNorm(d){
+  var l=(d&&Array.isArray(d.list))?d.list:[];
+  return {list:l.filter(function(x){return x&&x.id;}).map(function(x){return Object.assign({status:'見込み',wh:'',items:{},hist:[]},x);})};
+}
+function prosCloudOk(){return typeof supaClient!=='undefined'&&!!supaClient&&CLOUD_READY&&!TRAINING;}
+function prosLoad(fy,cb){
+  if(!prosCloudOk()){cb((PROS_CACHE[fy]||{list:[]}).list,false);return;}
+  try{
+    supaClient.from(CLOUD_TABLE).select('doc').eq('id',prosRowId(fy)).maybeSingle().then(function(r){
+      if(r&&r.error){cb((PROS_CACHE[fy]||{list:[]}).list,false);return;}
+      PROS_CACHE[fy]=prosNorm(r&&r.data&&r.data.doc);cb(PROS_CACHE[fy].list,true);
+    },function(){cb((PROS_CACHE[fy]||{list:[]}).list,false);});
+  }catch(e){cb((PROS_CACHE[fy]||{list:[]}).list,false);}
+}
+/* 保存: クラウドの最新を読み直し、変えた1件だけ差し替える（del=true なら消す）。ほかの人が同時に別の件を直しても消えない */
+function prosSave(fy,item,del,by,cb){
+  function merge(cur){
+    var list=prosNorm(cur).list.filter(function(x){return x.id!==item.id;});
+    if(!del)list.push(item);
+    return {list:list};
+  }
+  if(!prosCloudOk()){PROS_CACHE[fy]=merge(PROS_CACHE[fy]);cb(false,PROS_CACHE[fy].list);return;}
+  try{
+    supaClient.from(CLOUD_TABLE).select('doc').eq('id',prosRowId(fy)).maybeSingle().then(function(res){
+      if(res&&res.error){cb(false,null);return;}
+      var nd=merge(res&&res.data&&res.data.doc);
+      supaClient.from(CLOUD_TABLE).upsert({id:prosRowId(fy),doc:Object.assign({},nd,{_ts:Date.now()}),updated_at:new Date().toISOString(),updated_by:by||''}).then(function(r2){
+        if(r2&&r2.error){cb(false,null);return;}
+        PROS_CACHE[fy]=nd;cb(true,nd.list);
+      },function(){cb(false,null);});
+    },function(){cb(false,null);});
+  }catch(e){cb(false,null);}
+}
+function prosCanEdit(name){
+  var u=(typeof USERS!=='undefined'?USERS:[]).find(function(x){return x&&x.name===name;});
+  return !!((u&&u.role==='admin')||isFreeEditor(name)||springNameHas(name,(SPRING_RIGHTS.amago||[]).concat(SPRING_RIGHTS.main||[],SPRING_RIGHTS.all||[])));
+}
+/* 部材キー（spnK）→ 表示名 */
+function prosKeyInfo(k){
+  var p=String(k).split('|'),isD=p[0]==='D',L=p[1],key=p[2],sub=p[3]||'',col=p[4]||'';
+  var line=(LINES.find(function(l){return l.id===L;})||{});
+  var cl='';if(isD){var cc=(LINE_COLORS[L]||[]).find(function(c){return c.v===col;});cl=cc?cc.l:(col==='und'?'扉色未定':col);}
+  var size=({sml:'SMLXL共通',ss:'SS・3S共通',SSA:'SSα'})[sub]||sub;
+  var name=isD?(key==='doorH'?'扉〈ホタ〉':'扉'):(PART_LABELS[key]||key);
+  return {isD:isD,line:line.name||L,name:name,size:size,color:cl,txt:name+(size?' '+size:'')+(cl?' '+cl:'')};
+}
+var PROS_CAT_ORDER=['top','side','back','door','doorH','base','base_bk','anchorCap','shelf','shelf_bk','vj','sj','hanger','hanger_gy','connector'];
+function prosKeySort(a,b){
+  var pa=a.split('|'),pb=b.split('|'),ia=PROS_CAT_ORDER.indexOf(pa[2]),ib=PROS_CAT_ORDER.indexOf(pb[2]);
+  ia=ia<0?99:ia;ib=ib<0?99:ib;if(ia!==ib)return ia-ib;
+  var S=['SS','3S','S','M','L','XL','SSA','ss','sml',''];var sa=S.indexOf(pa[3]),sb=S.indexOf(pb[3]);if(sa!==sb)return sa-sb;
+  return a<b?-1:a>b?1:0;
+}
+/* 春先の必要部材に足すとき: 状態が見込みのものを「案件」の形にする */
+function prosAsOrders(list){
+  return (list||[]).filter(function(x){return x.status==='見込み';}).map(function(x){
+    var its={};Object.keys(x.items||{}).forEach(function(k){var q=parseInt(x.items[k])||0;if(q>0)its[k]=q;});
+    var iw={};iw[x.wh||'']=Object.assign({},its);
+    return {no:'見込'+x.no,status:'見込み',cust:x.name||'',end:'',wh:x.wh||'',items:its,itemsWh:iw,pros:true};
+  });
+}
+function prosMonthOf(x){
+  if(x.month)return x.month;
+  var m=String(x.delivery||'').match(/(\d{4})\D+(\d{1,2})/);return m?(m[1]+'-'+('0'+m[2]).slice(-2)):'';
+}
+function prosNoNum(no){var m=String(no||'').match(/\d+/);return m?parseInt(m[0],10):9999;}
+function prosSortList(l){
+  return l.slice().sort(function(a,b){
+    var ma=prosMonthOf(a)||'9999',mb=prosMonthOf(b)||'9999';if(ma!==mb)return ma<mb?-1:1;
+    var na=prosNoNum(a.no),nb=prosNoNum(b.no);if(na!==nb)return na-nb;
+    return String(a.no)<String(b.no)?-1:1;
+  });
+}
+function ProspectsPanel(p){
+  var fy=SPRING?SPRING_FY:spnFY();
+  var list=us(null),busy=us(false),cloud=us(false),filt=us('見込み'),q=us(''),edit=us(null),won=us(null);
+  var me=p.userName||curUserName(),canEdit=prosCanEdit(me);
+  function load(){busy[1](true);prosLoad(fy,function(l,ok){list[1](l);cloud[1](ok);busy[1](false);});}
+  ue(function(){load();},[]);
+  function save(item,del,txt){
+    var at=spnYmdHm(new Date()),by=userDisplayName(me)||me||'';
+    var it=del?item:Object.assign({},item,{updatedAt:at,updatedBy:by,hist:(item.hist||[]).concat(txt?[{at:at,by:by,txt:txt}]:[])});
+    busy[1](true);
+    prosSave(fy,it,del,me,function(ok,l){
+      busy[1](false);
+      if(l)list[1](l);
+      if(!ok&&prosCloudOk()){p.toast&&p.toast('保存できませんでした。もう一度お試しください');load();return;}
+      p.toast&&p.toast(ok?(del?'見込み案件を削除しました':'保存しました'):(TRAINING?'トレーニングのため、この画面の中だけで変えました（保存はしません）':'クラウドに接続していないため、この画面の中だけで変えました'));
+    });
+  }
+  var L=list[0]||[];
+  var cnt={};PROS_STATUS.forEach(function(s){cnt[s]=L.filter(function(x){return x.status===s;}).length;});
+  var shown=prosSortList(L.filter(function(x){
+    if(filt[0]!=='all'&&x.status!==filt[0])return false;
+    var s=q[0].trim().toLowerCase();if(!s)return true;
+    return (String(x.no)+' '+(x.name||'')+' '+(x.note||'')+' '+(x.lockNote||'')+' '+(x.orderNo||'')).toLowerCase().indexOf(s)>=0;
+  }));
+  var noWh=L.filter(function(x){return x.status==='見込み'&&!x.wh;}).length;
+  var byMonth={};L.filter(function(x){return x.status==='見込み';}).forEach(function(x){var m=prosMonthOf(x)||'未定';byMonth[m]=(byMonth[m]||0)+1;});
+  var th={padding:'4px 6px',fontSize:10,background:SPRING_PINK,color:'#fff',whiteSpace:'nowrap',textAlign:'left'};
+  var td={padding:'4px 6px',fontSize:11,borderBottom:'1px solid var(--g100)',verticalAlign:'top'};
+  function mainParts(x){
+    var its=x.items||{},out=[];
+    Object.keys(its).filter(function(k){var a=k.split('|');return a[2]==='back'||(a[0]==='D');}).sort(prosKeySort).forEach(function(k){var i=prosKeyInfo(k);out.push(i.txt+' '+fm(its[k]));});
+    return out.slice(0,4).join('／')+(out.length>4?' ほか':'');
+  }
+  function stBadge(s){
+    var c=s==='受注'?['#E6F4EA','#276749']:s==='失注'?['#EDF2F7','#718096']:['#FDF2F8',SPRING_PINK];
+    return h('span',{style:{display:'inline-block',padding:'1px 8px',borderRadius:10,fontSize:10,fontWeight:700,background:c[0],color:c[1]}},s);
+  }
+  return h('div',{'data-prospanel':1,style:{padding:4}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
+      h('div',{style:{fontSize:15,fontWeight:800,color:SPRING_PINK}},'📋 見込み案件（'+fy+'年度・未確定）'),
+      h('button',{className:'btn btn-xs btn-ol',disabled:busy[0],onClick:load},busy[0]?'読み込み中…':'🔄 最新を読み込む'),
+      canEdit?h('button',{className:'btn btn-xs btn-nv','data-prosadd':1,onClick:function(){edit[1]({id:'pr_'+Date.now(),no:'',name:'',delivery:'',month:'',note:'',lockNote:'',status:'見込み',wh:'',items:{},hist:[],_new:true});}},'＋ 見込み案件を追加'):null,
+      canEdit?null:h('span',{style:{fontSize:11,color:'var(--g500)'}},'（見るだけ。直せるのは春先の担当・管理者）')
+    ),
+    h('div',{style:{fontSize:11,color:'var(--g500)',marginTop:4,lineHeight:1.7}},
+      'まだ確定していない春先の案件です。見積番号・仮押さえ・売上集計には入りません。確定したら通常どおり春先の案件を登録し、ここでは「受注」にして案件番号を紐づけてください。',
+      h('br'),'部材在庫の「🌸 春先の必要部材」で「見込み案件を含める」にすると、状態が「見込み」の案件の部材も足して計算します。'),
+    h('div',{style:{display:'flex',gap:4,flexWrap:'wrap',alignItems:'center',marginTop:8}},
+      [['見込み','見込み'],['受注','受注'],['失注','失注'],['all','すべて']].map(function(t){
+        var on=filt[0]===t[0],n=t[0]==='all'?L.length:cnt[t[0]];
+        return h('button',{key:t[0],'data-prosf':t[0],className:'btn btn-xs',onClick:function(){filt[1](t[0]);},
+          style:{background:on?SPRING_PINK:'#fff',color:on?'#fff':SPRING_PINK,border:'1px solid '+SPRING_PINK,fontWeight:on?800:600}},t[1]+'（'+n+'）');
+      }),
+      h('input',{type:'text',placeholder:'案件名・No・補足で検索',value:q[0],onChange:function(e){q[1](e.target.value);},style:{fontSize:12,padding:'3px 6px',width:200,marginLeft:6}}),
+      h('span',{style:{fontSize:11,color:'var(--g500)',marginLeft:6}},'見込みの納品予定: '+Object.keys(byMonth).sort().map(function(m){return (m==='未定'?m:(parseInt(m.slice(5),10)+'月'))+' '+byMonth[m]+'件';}).join('・')),
+      noWh?h('span',{style:{fontSize:11,color:'#975A16',fontWeight:700,marginLeft:6}},'⚠ 倉庫が未定の見込み案件 '+noWh+'件（春先の必要部材では本社に数えます）'):null
+    ),
+    list[0]===null?h('div',{style:{marginTop:10,color:'var(--g500)'}},'読み込み中…'):
+    !shown.length?h('div',{style:{marginTop:10,color:'var(--g500)'}},'該当する見込み案件はありません。'):
+    h('div',{style:{overflowX:'auto',marginTop:8}},h('table',{style:{borderCollapse:'collapse',width:'100%'}},
+      h('thead',null,h('tr',null,['No','案件名','納品予定','倉庫','状態','補足','錠前','主な部材（バック・扉）','操作'].map(function(t){return h('th',{key:t,style:th},t);}))),
+      h('tbody',null,shown.map(function(x){
+        var lost=x.status==='失注';
+        return h('tr',{key:x.id,'data-prosrow':x.id,style:{opacity:lost?0.55:1,background:x.status==='受注'?'#F0FFF4':undefined}},
+          h('td',{style:Object.assign({},td,{fontWeight:700,whiteSpace:'nowrap'})},x.no||'−'),
+          h('td',{style:Object.assign({},td,{fontWeight:700,minWidth:140})},x.name||'−',x.orderNo?h('div',{style:{fontSize:10,color:'#276749'}},'→ '+x.orderNo):null),
+          h('td',{style:Object.assign({},td,{whiteSpace:'nowrap'})},x.delivery||'−'),
+          h('td',{style:td},canEdit&&!lost?h('select',{value:x.wh||'','data-proswh':x.id,disabled:busy[0],style:{fontSize:11,background:x.wh?'#fff':'#FFFBEB'},
+              onChange:function(e){var w=e.target.value;save(Object.assign({},x,{wh:w}),false,'倉庫 '+((PROS_WHS.find(function(a){return a[0]===(x.wh||'');})||['','未定'])[1])+'→'+((PROS_WHS.find(function(a){return a[0]===w;})||['','未定'])[1]));}},
+              PROS_WHS.map(function(a){return h('option',{key:a[0],value:a[0]},a[1]);}))
+            :((PROS_WHS.find(function(a){return a[0]===(x.wh||'');})||['','未定'])[1])),
+          h('td',{style:td},stBadge(x.status)),
+          h('td',{style:Object.assign({},td,{fontSize:10,maxWidth:220,whiteSpace:'pre-wrap'})},x.note||''),
+          h('td',{style:Object.assign({},td,{fontSize:10,maxWidth:140,whiteSpace:'pre-wrap'})},x.lockNote||''),
+          h('td',{style:Object.assign({},td,{fontSize:10,maxWidth:260})},mainParts(x)),
+          h('td',{style:Object.assign({},td,{whiteSpace:'nowrap'})},
+            h('button',{className:'btn btn-xs btn-ol','data-prosopen':x.id,onClick:function(){edit[1](JSON.parse(JSON.stringify(x)));}},canEdit?'✏ 詳細・編集':'🔍 詳細'),
+            canEdit&&x.status==='見込み'?h('button',{className:'btn btn-xs',style:{marginLeft:3,background:'#E6F4EA',color:'#276749',border:'1px solid #9AE6B4'},'data-proswon':x.id,onClick:function(){won[1]({x:x,no:''});}},'✅ 受注'):null,
+            canEdit&&x.status==='見込み'?h('button',{className:'btn btn-xs btn-ol',style:{marginLeft:3},'data-proslost':x.id,onClick:function(){if(confirm('「'+x.name+'」を失注にしますか？（春先の必要部材からも外れます）'))save(Object.assign({},x,{status:'失注'}),false,'失注にした');}},'❌ 失注'):null,
+            canEdit&&x.status!=='見込み'?h('button',{className:'btn btn-xs btn-ol',style:{marginLeft:3},'data-prosback':x.id,onClick:function(){save(Object.assign({},x,{status:'見込み',orderNo:''}),false,x.status+'→見込みに戻した');}},'↩ 見込みに戻す'):null
+          ));
+      }))
+    )),
+    won[0]?h(Modal,{show:true,title:'受注にする — '+won[0].x.name,w:520,onClose:function(){won[1](null);},
+      footer:h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end'}},
+        h('button',{className:'btn btn-ol',onClick:function(){won[1](null);}},'キャンセル'),
+        h('button',{className:'btn btn-nv','data-proswonok':1,onClick:function(){var w=won[0];won[1](null);save(Object.assign({},w.x,{status:'受注',orderNo:w.no}),false,'受注にした'+(w.no?'（'+w.no+'）':''));}},'受注にする'))},
+      h('div',{style:{fontSize:12,lineHeight:1.8}},
+        '春先の案件として登録した案件番号を選んでください（後からでも選べます）。受注にすると、春先の必要部材の「見込み案件」からは外れます（登録した案件の側で数えるため）。'),
+      h('select',{'data-proswonno':1,value:won[0].no,onChange:function(e){won[1](Object.assign({},won[0],{no:e.target.value}));},style:{fontSize:12,marginTop:6,width:'100%'}},
+        h('option',{value:''},'（案件番号は後で）'),
+        (SPRING?ORDERS:((OTHER_SIDE&&OTHER_SIDE.orders)||[])).filter(function(o){return !isLostOrder(o);}).slice().sort(function(a,b){return a.no<b.no?1:-1;}).map(function(o){
+          var c=(CUSTS||[]).find(function(z){return z.id===o.cid;});
+          return h('option',{key:o.no,value:o.no},o.no+'　'+(c?c.name:'')+(o.endUser&&o.endUser.name?'（'+o.endUser.name+'）':''));
+        }))
+    ):null,
+    edit[0]?h(ProspectEditModal,{item:edit[0],canEdit:canEdit,busy:busy[0],onClose:function(){edit[1](null);},
+      onSave:function(it,txt){edit[1](null);var x=Object.assign({},it);delete x._new;save(x,false,txt);},
+      onDelete:function(it){edit[1](null);save(it,true,'');}}):null
+  );
+}
+function ProspectEditModal(p){
+  var d=us(p.item),add=us(''),addQ=us('');
+  var x=d[0],RO=!p.canEdit;
+  function set(k,v){var n=Object.assign({},d[0]);n[k]=v;d[1](n);}
+  function setQ(k,v){var it=Object.assign({},d[0].items);var n=parseInt(String(v).replace(/[^\d]/g,''),10);if(isNaN(n))it[k]=0;else it[k]=n;var nn=Object.assign({},d[0],{items:it});d[1](nn);}
+  function delK(k){var it=Object.assign({},d[0].items);delete it[k];d[1](Object.assign({},d[0],{items:it}));}
+  var keys=Object.keys(x.items||{}).sort(prosKeySort);
+  /* 追加できる部材: 通常の在庫にあるキー（扉は色・サイズごと） */
+  var opts=(function(){
+    var st={};try{st=spnStock(SPRING?((OTHER_SIDE&&OTHER_SIDE.stk)||{}):STK,{});}catch(e){}
+    return Object.keys(st).filter(function(k){var a=k.split('|');return (a[1]==='jp2'||a[1]==='sa'||a[1]==='tw')&&!(k in (x.items||{}))&&!/^\d/.test(a[2]);}).sort(prosKeySort);
+  })();
+  function lineOf(k){var a=k.split('|');return a[1]==='jp2'?'':((LINES.find(function(l){return l.id===a[1];})||{}).name||a[1])+' ';}
+  function diff(){
+    var a=p.item,b=d[0],out=[];
+    [['no','No'],['name','案件名'],['delivery','納品予定'],['note','補足'],['lockNote','錠前'],['orderNo','案件番号']].forEach(function(f){if((a[f[0]]||'')!==(b[f[0]]||''))out.push(f[1]+'を変更');});
+    if((a.wh||'')!==(b.wh||''))out.push('倉庫を変更');
+    if(a.status!==b.status)out.push('状態 '+a.status+'→'+b.status);
+    var ks={};Object.keys(a.items||{}).concat(Object.keys(b.items||{})).forEach(function(k){ks[k]=1;});
+    Object.keys(ks).forEach(function(k){var u=parseInt((a.items||{})[k])||0,v=parseInt((b.items||{})[k])||0;if(u!==v)out.push(prosKeyInfo(k).txt+' '+u+'→'+v);});
+    return out;
+  }
+  var ch=diff();
+  var inp={fontSize:12,padding:'3px 6px',width:'100%',boxSizing:'border-box'};
+  var lb={fontSize:11,fontWeight:700,color:'var(--g500)',marginTop:6,display:'block'};
+  return h(Modal,{show:true,w:760,title:(p.item._new?'見込み案件を追加':'見込み案件 — '+(p.item.name||'')),onClose:p.onClose,
+    footer:h('div',{style:{display:'flex',gap:6,alignItems:'center',width:'100%'}},
+      (!RO&&!p.item._new)?h('button',{className:'btn btn-ol',style:{color:'#C53030',borderColor:'#FEB2B2'},'data-prosdel':1,onClick:function(){if(confirm('この見込み案件を削除しますか？（元に戻せません。失注なら「失注」にしてください）'))p.onDelete(p.item);}},'🗑 削除'):null,
+      h('span',{style:{flex:1}}),
+      h('button',{className:'btn btn-ol',onClick:p.onClose},RO?'閉じる':'キャンセル'),
+      RO?null:h('button',{className:'btn btn-nv','data-prossave':1,disabled:p.busy||!(x.name||'').trim()||(!p.item._new&&!ch.length),onClick:function(){p.onSave(d[0],p.item._new?'追加した':ch.join('／'));}},'💾 保存'))},
+    h('div',{style:{display:'grid',gridTemplateColumns:'90px 1fr 150px 120px',gap:'0 10px'}},
+      h('label',null,h('span',{style:lb},'No'),h('input',{value:x.no||'',disabled:RO,'data-prosno':1,onChange:function(e){set('no',e.target.value);},style:inp})),
+      h('label',null,h('span',{style:lb},'案件名'),h('input',{value:x.name||'',disabled:RO,'data-prosname':1,onChange:function(e){set('name',e.target.value);},style:inp})),
+      h('label',null,h('span',{style:lb},'納品予定'),h('input',{value:x.delivery||'',disabled:RO,placeholder:'例: 2027/4月','data-prosdl':1,onChange:function(e){var v=e.target.value,m=v.match(/(\d{4})\D+(\d{1,2})/);var n=Object.assign({},d[0],{delivery:v,month:m?(m[1]+'-'+('0'+m[2]).slice(-2)):''});d[1](n);},style:inp})),
+      h('label',null,h('span',{style:lb},'倉庫'),h('select',{value:x.wh||'',disabled:RO,onChange:function(e){set('wh',e.target.value);},style:inp},PROS_WHS.map(function(a){return h('option',{key:a[0],value:a[0]},a[1]);})))
+    ),
+    h('label',null,h('span',{style:lb},'補足'),h('textarea',{value:x.note||'',disabled:RO,rows:2,onChange:function(e){set('note',e.target.value);},style:inp})),
+    h('label',null,h('span',{style:lb},'錠前'),h('input',{value:x.lockNote||'',disabled:RO,onChange:function(e){set('lockNote',e.target.value);},style:inp})),
+    h('div',{style:{fontSize:12,fontWeight:800,color:'var(--nv)',marginTop:12}},'部材（'+keys.length+'品目）'),
+    h('div',{style:{maxHeight:300,overflowY:'auto',border:'1px solid var(--g200)',borderRadius:6,marginTop:4}},
+      h('table',{style:{borderCollapse:'collapse',width:'100%'}},h('tbody',null,
+        keys.length?keys.map(function(k){
+          var i=prosKeyInfo(k);
+          return h('tr',{key:k,'data-prosk':k},
+            h('td',{style:{padding:'3px 8px',fontSize:12,borderBottom:'1px solid var(--g100)'}},lineOf(k)+i.txt),
+            h('td',{style:{padding:'3px 8px',borderBottom:'1px solid var(--g100)',width:110}},RO?h('span',{style:{fontSize:12}},fm(x.items[k])):
+              h('input',{value:x.items[k],inputMode:'numeric','data-prosq':k,onChange:function(e){setQ(k,e.target.value);},style:{width:90,fontSize:12,textAlign:'right'}})),
+            RO?null:h('td',{style:{padding:'3px 8px',borderBottom:'1px solid var(--g100)',width:50}},h('button',{className:'btn btn-xs btn-ol',onClick:function(){delK(k);}},'削除')));
+        }):h('tr',null,h('td',{style:{padding:8,fontSize:12,color:'var(--g500)'}},'部材がまだありません。下で追加してください。'))))),
+    RO?null:h('div',{style:{display:'flex',gap:6,marginTop:6,alignItems:'center'}},
+      h('select',{value:add[0],'data-prosaddk':1,onChange:function(e){add[1](e.target.value);},style:{fontSize:12,flex:1}},
+        h('option',{value:''},'＋ 部材を追加…'),
+        opts.map(function(k){return h('option',{key:k,value:k},lineOf(k)+prosKeyInfo(k).txt);})),
+      h('input',{value:addQ[0],placeholder:'数',inputMode:'numeric','data-prosaddq':1,onChange:function(e){addQ[1](e.target.value);},style:{width:80,fontSize:12,textAlign:'right'}}),
+      h('button',{className:'btn btn-xs btn-nv',disabled:!add[0],'data-prosaddok':1,onClick:function(){setQ(add[0],addQ[0]||'0');add[1]('');addQ[1]('');}},'追加')),
+    (x.hist&&x.hist.length)?h('div',{style:{marginTop:12}},
+      h('div',{style:{fontSize:12,fontWeight:700}},'変更履歴'),
+      h('div',{style:{maxHeight:120,overflowY:'auto'}},x.hist.slice().reverse().map(function(r,i){return h('div',{key:i,style:{fontSize:11,padding:'2px 0',borderBottom:'1px solid var(--g100)'}},h('b',null,r.at+'　'+r.by),'　'+r.txt);}))):null,
+    x.src?h('div',{style:{fontSize:10,color:'var(--g500)',marginTop:8}},'元: '+x.src):null
+  );
+}
 function SpringPartsPanel(p){
   var fy=spnFY();
   var D=us(null),busy=us(false),cfgV=us(0),draft=us(null),showCfg=us(false),onlyOrder=us(true),q=us('');
+  var pros=us([]),withPros=us(false);/* v20.66: 見込み案件（未確定）を含めるか */
   var canEdit=spnCanEdit(p.userName);
   function load(){
     busy[1](true);
@@ -24416,17 +24672,19 @@ function SpringPartsPanel(p){
       spnLoadData(fy,function(raw){
         var its=(raw.orders||[]).filter(function(o){return !isSpecialOrder(o);}).map(spnOrderItems);
         D[1]({orders:its,stk:spnStock(raw.stk,raw.held),at:raw.at,local:raw.local,noStk:!raw.stk});
-        busy[1](false);
+        prosLoad(fy,function(l){pros[1](l||[]);busy[1](false);});
       });
     });
   }
   ue(function(){load();},[]);
   var cfg=draft[0]||SPN_CFG,excl=(cfg.exclude&&cfg.exclude[String(fy)])||[];
   var R=null,err=null;
-  if(D[0]){try{R=spnCompute(D[0],cfg,excl);}catch(e){err=String(e&&e.message||e);}}
+  var prosO=prosAsOrders(pros[0]);
+  var DD=D[0]?(withPros[0]?Object.assign({},D[0],{orders:D[0].orders.concat(prosO)}):D[0]):null;
+  if(DD){try{R=spnCompute(DD,cfg,excl);}catch(e){err=String(e&&e.message||e);}}
   function exportX(){
     if(!R)return;
-    try{ykPODownload(spnBuildXlsx(R,D[0],fy,D[0].at,SPN_CFG.hist),'春先_必要部材と予備_'+fy+'年度_'+td2().replace(/-/g,'')+'.xlsx');p.toast&&p.toast('Excel を出力しました');}
+    try{ykPODownload(spnBuildXlsx(R,DD,fy,D[0].at,SPN_CFG.hist),'春先_必要部材と予備_'+fy+'年度_'+td2().replace(/-/g,'')+(withPros[0]?'_見込み含む':'')+'.xlsx');p.toast&&p.toast('Excel を出力しました');}
     catch(e){p.toast&&p.toast('Excel を作れませんでした（'+(e&&e.message||e)+'）');}
   }
   function edit(fn){var d=JSON.parse(JSON.stringify(draft[0]||SPN_CFG));fn(d);draft[1](d);}
@@ -24473,7 +24731,9 @@ function SpringPartsPanel(p){
     err?h('div',{style:{color:'#C53030',fontSize:12,marginTop:6}},'集計できませんでした: '+err):null,
     D[0]&&D[0].noStk?h('div',{style:{color:'#975A16',fontSize:12,marginTop:6}},'⚠ 通常の在庫を読めなかったため、空き在庫が0として計算されています。'):null,
     R?h('div',{style:{fontSize:12,marginTop:6}},
-      '集計した案件 ',h('b',null,R.orders.length+'件'),'（春先の案件 '+R.nAll+'件のうち 失注 '+R.nLost+'件・除外 '+R.excl.length+'件を除く）',
+      h('label',{style:{display:'inline-flex',alignItems:'center',gap:4,marginRight:10,padding:'2px 8px',borderRadius:6,background:withPros[0]?'#FDF2F8':'#f5f7fa',border:'1px solid '+(withPros[0]?SPRING_PINK:'var(--g200)'),cursor:'pointer',fontWeight:700,color:withPros[0]?SPRING_PINK:'var(--g500)'}},
+        h('input',{type:'checkbox','data-spnpros':1,checked:withPros[0],onChange:function(){withPros[1](!withPros[0]);}}),'📋 見込み案件（未確定）を含める（'+prosO.length+'件）'),
+      '集計した案件 ',h('b',null,R.orders.length+'件'),'（春先の案件 '+(R.nAll-(withPros[0]?prosO.length:0))+'件のうち 失注 '+R.nLost+'件・除外 '+R.excl.length+'件を除く'+(withPros[0]?'＋見込み案件 '+prosO.length+'件':'')+'）',
       R.odd.length?h('div',{style:{color:'#975A16',fontSize:11}},'※ 関西→尼高、倉庫なし→本社 として数えた案件: '+R.odd.join('・')):null,
       D[0].orders.filter(function(o){return o.err;}).length?h('div',{style:{color:'#C53030',fontSize:11}},'⚠ 部材を出せなかった案件: '+D[0].orders.filter(function(o){return o.err;}).map(function(o){return o.no;}).join('・')):null
     ):null,
