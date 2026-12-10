@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.71（納品日の2日目・日ごとの箱数／春先の必要部材Excelに納品予定日）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.71（納品日の2日目・箱数／春先の必要部材Excelに納品予定日／ダイヤル錠の自動割り振り／Sα の注文書）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -2574,7 +2574,7 @@ function rentalLockOf(s,b){
   while((m=re.exec(txt))){if(m.index>=lastIdx){last=m[1].replace(/\s/g,'');lastIdx=m.index;}}
   var map={H110:'dialH110new',H111:'dialH111new','南京錠':'padlock','トッテ':'totte','コインリターン':'coinReturn'};
   if(last&&map[last])return {v:map[last]};
-  if(last==='ダイヤル錠')return {v:'dialH110new',note:'ダイヤル錠の型番が不明（H110 を仮選択）'};
+  if(last==='ダイヤル錠')return {v:'dialAuto',note:'ダイヤル錠の型番が不明（自動で割り振り）'};/* v20.71: H110 決め打ちをやめた */
   if(last==='シリンダー'||last==='DSS')return {v:null,note:'シリンダー錠（種類は前年の見積をご確認ください）'};
   return {v:null};
 }
@@ -2588,6 +2588,75 @@ function rentalShelfOf(title){
   var color=/棚板?[^・、,/]*グレー/.test(t)?'gy':'bk';
   var m=/棚板?\s*(?:有り?|あり|付き?)?\s*([0-9]+)\s*枚/.exec(t);
   return {n:m?Math.max(1,parseInt(m[1])):1,color:color};
+}
+/* ========== v20.71 ダイヤル錠の自動割り振り（H110／H111） ==========
+   2026-12-10 依頼: 見積でダイヤル錠の型番を選ばないと進めず、みんな H110 を選ぶので H110 の在庫が足りなくなる。
+   ＜ルール＞
+   ・導入履歴（パーソナル貸与品）のある学校は前回と同じ番号（rentalPrefillOf が最初から選ぶ。型番が不明なときだけ自動）。
+   ・春先: 毎年入れるパーソナルの学校の数量（貸与品データの前年の台数）＋今年自動で割り振った新規の学校の台数を H110/H111 で比べ、
+     少ない方へ。ただし春先の在庫＋入庫予定−春先の案件で使う数 が足りない方は避ける（両方足りなければ余裕の大きい方）。
+   ・春先以外: 出す倉庫の在庫（空き）が多い方。
+   錠前の選択肢「ダイヤル錠（自動で割り振り）」=DIAL_AUTO。明細に追加した時点で H110/H111 に決め、明細に lockAuto（理由）を残す。 */
+var DIAL_AUTO='dialAuto',DIAL_KEYS=['dialH110new','dialH111new'];
+function dialShort(k){return k==='dialH111new'?'H111':'H110';}
+/* 毎年入れるパーソナルの学校の数量（貸与品データ・ブロックごとに前年の台数） */
+function dialYearlyDemand(fy){
+  var r={dialH110new:0,dialH111new:0,schools:{dialH110new:0,dialH111new:0}};
+  rentalSchools().forEach(function(s){
+    (s.blocks||[]).forEach(function(b0,bi){
+      if(b0.joset)return;
+      var b=rentalBlockOf(s,bi);if(!b)return;
+      var lk=rentalLockOf(s,b).v;if(DIAL_KEYS.indexOf(lk)<0)return;
+      var ug=rentalUnitsGuess(s,bi,fy);if(!ug||!(ug.units>0))return;
+      r[lk]+=ug.units;r.schools[lk]++;
+    });
+  });
+  return r;
+}
+/* 案件の明細のダイヤル錠の台数 {dialH110new:n,dialH111new:n,auto:{…自動で割り振った分}} */
+function dialOrderUse(orders,skip){
+  var r={dialH110new:0,dialH111new:0,auto:{dialH110new:0,dialH111new:0}};
+  (orders||[]).forEach(function(o){
+    if(!o||o.status==='失注'||o.kind==='transfer'||(skip&&skip===o.no))return;
+    (o.lines||[]).forEach(function(l){
+      if(DIAL_KEYS.indexOf(l.lock)<0||l.noDoor)return;
+      var u=lineUnits(l);r[l.lock]+=u;if(l.lockAuto)r.auto[l.lock]+=u;
+    });
+  });
+  return r;
+}
+function dialStockAt(k,wh){
+  var s=(STK&&STK.jp2&&STK.jp2[wh]&&parseInt(STK.jp2[wh][k],10))||0,hd=(HELD&&HELD.jp2&&HELD.jp2[wh]&&parseInt(HELD.jp2[wh][k],10))||0;
+  return {stock:s,free:s-hd};
+}
+function dialStockAll(k){var n=0;Object.keys((STK&&STK.jp2)||{}).forEach(function(w){n+=dialStockAt(k,w).stock;});return n;}
+function dialIncoming(k){
+  var n=0;(INCOMING||[]).forEach(function(inc){if(inc.status==='入庫済')return;(inc.items||[]).forEach(function(it){if(it.key===k)n+=parseInt(it.qty,10)||0;});});
+  return n;
+}
+/* 自動で割り振る: ctx={qty,wh,skipNo,extra:{dialH110new:n,…}（画面で追加済みでまだ保存していない明細）} → {v,why,detail} */
+function dialAutoPick(ctx){
+  ctx=ctx||{};var q=parseInt(ctx.qty,10)||0,ex=ctx.extra||{};
+  var A=DIAL_KEYS[0],B=DIAL_KEYS[1];
+  if(SPRING){
+    var fy=SPRING_FY||spnFY();
+    var dem=dialYearlyDemand(fy),use=dialOrderUse(ORDERS,ctx.skipNo);
+    var info={};
+    DIAL_KEYS.forEach(function(k){
+      var sup=dialStockAll(k)+dialIncoming(k),used=use[k]+(parseInt(ex[k],10)||0);
+      info[k]={yearly:dem[k],auto:use.auto[k]+(parseInt(ex['auto_'+k],10)||0),bal:dem[k]+use.auto[k]+(parseInt(ex['auto_'+k],10)||0),sup:sup,used:used,rest:sup-used};
+    });
+    var ok=DIAL_KEYS.filter(function(k){return info[k].rest-q>=0;});
+    var v,why;
+    if(ok.length===1){v=ok[0];why=dialShort(v)+' にしました（'+dialShort(v===A?B:A)+' は春先の在庫＋入庫予定が足りないため）';}
+    else if(ok.length===2){v=info[A].bal<=info[B].bal?A:B;why=dialShort(v)+' にしました（毎年のパーソナルの数量が少ない方。H110 '+info[A].bal.toLocaleString()+'台・H111 '+info[B].bal.toLocaleString()+'台）';}
+    else{v=info[A].rest>=info[B].rest?A:B;why=dialShort(v)+' にしました（どちらも春先の在庫＋入庫予定が足りないため、余裕の大きい方。発注が必要です）';}
+    return {v:v,why:why,info:info,spring:true};
+  }
+  var wh=ctx.wh||'honsha',a=dialStockAt(A,wh),b=dialStockAt(B,wh);
+  var fa=a.free-(parseInt(ex[A],10)||0),fb=b.free-(parseInt(ex[B],10)||0);
+  var v2=fa>=fb?A:B;
+  return {v:v2,why:dialShort(v2)+' にしました（'+((WH_MAP[wh]||{}).s||wh)+'の在庫（空き）が多い方。H110 '+fa+'個・H111 '+fb+'個）',info:{dialH110new:{free:fa},dialH111new:{free:fb}},spring:false};
 }
 /* v19.42 ③: 前年の台数（対象年度より前で一番新しい年度の主な納品＝台数が最大の列）。
    同じ年度の別日付の列（転入生などの追加）は含めない。ベースの数はその列の使用数（無ければ貸出数） */
@@ -14405,7 +14474,7 @@ function InvPage(p){
     window.addEventListener('resize',onR);
     return function(){window.removeEventListener('resize',onR);};
   },[]);
-  var ln=us('jp2'),sz=us('M'),tp=us('standard'),cl=us('und')/* v18.76 修正18⑥: 扉カラーの既定は【色未定】 */,lk=us('dialH110new');
+  var ln=us('jp2'),sz=us('M'),tp=us('standard'),cl=us('und')/* v18.76 修正18⑥: 扉カラーの既定は【色未定】 */,lk=us('dialAuto')/* v20.71: 既定はダイヤル錠（自動で割り振り） */;
   var doorType=us('door');
   var hasDoor=us(true);/* 扉の有無 (true=扉あり / false=扉なし) */
   /* v18.70 修正16②: 扉だけ別の製品ライン（日本製Ver.1・台湾製）を選べるようにする。
@@ -14739,12 +14808,12 @@ function InvPage(p){
   },[sz[0],ln[0],doorLn[0]]);
   /* Fix: sync lock state when switching to personal type (#16) */
   ue(function(){
-    if(tp[0]==='personal'&&lk[0]==='none')lk[1]('dialH110new');
+    if(tp[0]==='personal'&&lk[0]==='none')lk[1]('dialAuto');
   },[tp[0]]);
   /* 扉なし時は自動で錠なし */
   ue(function(){
     if(!hasDoor[0])lk[1]('none');
-    else if(lk[0]==='none'&&tp[0]==='personal')lk[1]('dialH110new');
+    else if(lk[0]==='none'&&tp[0]==='personal')lk[1]('dialAuto');
   },[hasDoor[0]]);
   /* v18.32 要望⑥: jp2×XL選択中は扉なしへ強制（XL扉は台湾製のみ。パーツ単品追加から台湾製XL扉を選択する運用）。
      強制で落とした場合は jp2×XL を離れた時に扉ありへ復元する（強制の巻き添えで以後の明細が扉なし開始になるのを防ぐ） */
@@ -14781,7 +14850,7 @@ function InvPage(p){
     endSearch[1]('');/* v18.55 修正９⑤: 納品先の検索語も顧客ごとの状態なのでクリアする */
     ptFromOrder.current=false;shipKeepR.current=false;/* v19.39 修正35②③: 前の顧客の案件から読み込んだ値を持ち越さない */
     /* v19.45 ①: 商品選択欄を初期値へ（上の us(...) の初期値と同じ） */
-    ln[1]('jp2');sz[1]('M');tp[1]('standard');cl[1]('und');lk[1]('dialH110new');
+    ln[1]('jp2');sz[1]('M');tp[1]('standard');cl[1]('und');lk[1]('dialAuto');
     doorType[1]('door');hasDoor[1](true);doorLn[1]('');hasNameplate[1](false);hasNamePaper[1](false);
     inputMode[1]('grid');blocks[1]([{c:'1',t:'1',g:0}]);dQty[1]('');dBase[1]('');
     extraJointScrew[1](0);extraCapScrew[1](0);extraCapScrewGy[1](0);extraSideJoint[1](0);
@@ -14962,6 +15031,13 @@ function InvPage(p){
   },[JSON.stringify(blocks[0]),tp[0],hasSideJt[0],inputMode[0],ln[0],sz[0]]);
 
   /* v18.55 修正９⑦: 「別製品ライン追加」ボタンから成否を判定できるよう true/false を返すようにした */
+  /* v20.71: 自動割り振りの材料（この画面で追加済み・まだ保存していない明細も数える。案件修正中は元の案件を数えない） */
+  function dialAutoCtx(replaceId){
+    var ex={};
+    (lines[0]||[]).forEach(function(l){if(replaceId!=null&&l.id===replaceId)return;if(DIAL_KEYS.indexOf(l.lock)<0||l.noDoor)return;var u=lineUnits(l);ex[l.lock]=(ex[l.lock]||0)+u;if(l.lockAuto)ex['auto_'+l.lock]=(ex['auto_'+l.lock]||0)+u;});
+    var en=editingMeta[0]&&editingMeta[0].no;
+    return {qty:qty,wh:selWH[0]||'honsha',skipNo:en||null,extra:ex};
+  }
   function addLine(replaceId){
     if(!cust)return false;
     if(typeof replaceId!=='number'&&typeof replaceId!=='string')replaceId=null;/* onClick のイベントを受けない */
@@ -14970,6 +15046,8 @@ function InvPage(p){
     /* v18 P2(要望4): 営業は明細追加→在庫確認まで可。書込ブロックは後発ログインの全体ロック(lockReadOnly)のみ */
     /* v18.25 要望⑥: 在庫確認(明細追加)はローカル操作で共有在庫を書き換えないため、後発ロック(lockReadOnly)/営業でも全員可。保存・仮押さえ・受注確定は別途 p.isReadOnly でブロックされる。 */
     var lock=(!hasDoor[0]||jp2XLNoDoor)?'none':lk[0];/* v18.32 要望⑥: jp2×XLは扉なし＝錠なしを保存時にも強制 */
+    var lockAuto=null;
+    if(lock===DIAL_AUTO){var dp=dialAutoPick(dialAutoCtx(replaceId));lock=dp.v;lockAuto={why:dp.why};}/* v20.71 */
     /* v19.71: パーソナルの「鍵なし」をダイヤル錠 H110 に置き換えるのをやめた（鍵なしのまま追加する） */
     var dt=doorIsJP?doorType[0]:'door';
     var cb=null;
@@ -15004,6 +15082,7 @@ function InvPage(p){
     if(spec.blocks)lineObj.blocks=spec.blocks;
     if(spec.inputMode)lineObj.inputMode=spec.inputMode;
     if(cb&&cb.length>1)lineObj.colorBreakdown=cb;
+    if(lockAuto){lineObj.lockAuto=lockAuto;p.toast&&p.toast('ダイヤル錠: '+lockAuto.why);}/* v20.71 */
     /* v19.31: パーソナル貸与品がある学校は、レンタル品（ベース・上下ジョイント・サイドジョイント）を不足分だけ計上する */
     /* v19.32: チェックを外したときも学校のひも付け（off:true）は持たせる（納品完了で納品として登録するため） */
     if(tp[0]==='personal'&&rentalRes.s&&rentalRes.s.blocks[rentalRes.bi]&&!rentalRes.s.blocks[rentalRes.bi].joset){
@@ -16170,9 +16249,12 @@ function InvPage(p){
             hasDoor[0]?h('div',{style:{marginBottom:6}},h('label',{style:{fontSize:8,fontWeight:600,color:'var(--g500)'}},'錠前'),
               /* v18.68 修正15③: 商品選択の錠前でも受注発注品（コインリターン錠・内筒交換錠・シリンダー錠カム短各種など）を
                  選んだ時点で仕入れ送料の注意喚起ポップアップを出す（従来はパーツ単品追加でしか出ていなかった） */
-              h('select',{className:'inp',value:lk[0],onChange:function(e){lk[1](e.target.value);alertOrderFreight(e.target.value);}},
+              h('select',{className:'inp','data-locksel':1,value:lk[0],onChange:function(e){lk[1](e.target.value);alertOrderFreight(e.target.value);}},
+                h('option',{value:DIAL_AUTO},'ダイヤル錠（自動で割り振り）'),/* v20.71 */
                 LOCK_TYPES.filter(function(lt){return !lt.hidden;/* v18.44 修正３⑥: 汎用シリンダー錠は選択肢から除外。v19.71: パーソナルでも「鍵なし」を出す */}).map(function(lt){return h('option',{key:lt.v,value:lt.v},lt.l+(isDiscontinuedKey(lt.v)?DISCONTINUED_MARK:''));})),
               /* v18.68 修正15③: ポップアップを閉じたあとも見えるよう、選択中が受注発注品の間はバナーを出す */
+              lk[0]===DIAL_AUTO?(function(){var dp=null;try{dp=dialAutoPick(dialAutoCtx(selLineId[0]));}catch(e){}
+                return dp?h('div',{'data-dialauto':1,style:{fontSize:8,fontWeight:700,color:'#1e3a5f',background:'#EFF6FF',border:'1px solid #BFDBFE',borderRadius:3,padding:'3px 5px',marginTop:3,lineHeight:1.5}},'🔀 '+dp.why):null;})():null,
               orderSupplierOf(lk[0])?h('div',{style:{fontSize:8,fontWeight:700,color:'#92400E',background:'#FEF3C7',border:'1px solid #FCD34D',borderRadius:3,padding:'3px 5px',marginTop:3,lineHeight:1.5}},
                 '⚠ 受注発注品（仕入先: '+orderSupplierOf(lk[0])+'）　'+ORDER_FREIGHT_NOTE):null,
               /* v18.68 修正15①: カム長は在庫限り（今後発注しない） */
@@ -22143,7 +22225,7 @@ function YkPOListPanel(p){
    ・全端末で共有: GP_PO_LIST（{番号:記録}）をクラウドの通常の行の gpPOList に置く（八木熊の ykPOList と同じ仕組み）。
    ・入力中の内容は業者ごとにこの端末に残す（lec_gppo_drafts）。在庫・案件には触らない。
    ・連絡先一覧の「Pass」の列はリポジトリが公開のため載せない。 */
-var GP_PO_CATS=[{k:'yk',l:'八木熊'},{k:'ninku',l:'人工'},{k:'key',l:'鍵'},{k:'charter',l:'チャーター'},{k:'other',l:'その他'}];
+var GP_PO_CATS=[{k:'yk',l:'八木熊'},{k:'ninku',l:'人工'},{k:'key',l:'鍵'},{k:'charter',l:'チャーター'},{k:'other',l:'その他'},{k:'sa',l:'◆ Sα'}];/* v20.71: Sα 注文書 */
 var GP_VENDORS=[
   {id:'IM',cat:'key',name:'有限会社井門',short:'井門',offices:[{zip:'170-0003',addr:'東京都豊島区駒込1-2-5',tel:'03-5319-8035',person:'中根様',mobile:'090-8118-1171'}]},
   {id:'HN',cat:'key',name:'株式会社日乃本錠前',short:'日乃本錠前',pay:'末締め翌月末現金振込',offices:[{zip:'114-0024',addr:'東京都北区西ヶ原1-19-19',tel:'03-3910-5553',person:'佐藤様',mobile:'070-4579-4161'}]},
@@ -22395,7 +22477,7 @@ var GP_PO_DRAFT_KEY='lec_gppo_drafts';
 function gpPOLoadDrafts(){try{var v=JSON.parse(lsGet(GP_PO_DRAFT_KEY)||'null');return (v&&typeof v==='object')?v:{};}catch(e){return {};}}
 function gpPOSaveDraft(vid,st){try{var d=gpPOLoadDrafts();d[vid]=st;lsSet(GP_PO_DRAFT_KEY,JSON.stringify(d));}catch(e){}}
 /* 発注書タブで選んでいる業者（YK＝八木熊） */
-function gpPOGetVendor(){try{var v=localStorage.getItem('lec_po_vendor')||'YK';return (v==='YK'||gpVendor(v))?v:'YK';}catch(e){return 'YK';}}
+function gpPOGetVendor(){try{var v=localStorage.getItem('lec_po_vendor')||'YK';return (v==='YK'||v==='SA'||gpVendor(v))?v:'YK';}catch(e){return 'YK';}}
 function gpPOSetVendor(v){try{localStorage.setItem('lec_po_vendor',v);}catch(e){}}
 /* 次の発注書番号（業者の記号-年-通し番号3桁）。一覧に使われた番号（削除済みも）の次 */
 function gpPONextNo(vid,except,list){
@@ -22463,6 +22545,287 @@ function gpPOListDel(no,userName){
   GP_PO_LIST=Object.assign({},GP_PO_LIST);GP_PO_LIST[no]=Object.assign({},r,{del:true,at:new Date().toISOString(),delBy:String(userName||'')});
   saveGpPOList();gpPOListCloud(userName);
 }
+/* ========== v20.71 Sα（新台湾製）の注文書 ==========
+   2026-12-10 依頼: Excel「2027年Sα発注書」（原本・R27-0001-R1 など）と「2027採番表」の代わり。ユーザー回答: 宛先なし・入庫予定に入れる・単価は円。
+   ・保存: lec_state の行 'sa-po'（見込み案件と同じ保存のしくみ・fy='row:sa-po'）。{id,no,rev,date,due,subject,staff,port,rows:{k:{qty,price}},misc:{k:{qty,price}},
+     portDate,whDate,wh,mode,chk:{pl,inv,bl,an},memo,incIds,hist}
+   ・番号: R＋春先の年度の下2桁＋'-'＋4桁（R27-0001）。改訂は rev（R27-0001-R1）。
+   ・印刷（PDF）は Excel の印刷範囲（A1:H17）と同じ。Excel は諸費用・総仕入コストまで。箱数の列は印刷しない（Excel の「この列非表示にする」）。
+   ・作る画面の右に参考（印刷しない）: 「◆ Sα 必要部材」の未確定も含む必要数・箱合わせ・残る数。
+   ・入庫予定: 倉庫と入庫日を入れて登録（INCOMING・poNo＝注文書番号。v20.41 のとおり通常／春先どちらで登録しても入荷状況に出る）。 */
+var SAPO_FK='row:sa-po';
+var SAPO_ROWS=[
+  {k:'top',l:'Tｏｐ　ｂｏａｒｄ',c:'',iri:16,p:354.5,sa:['top'],inc:[{key:'top',sub:'sml',m:1,l:'上下共通ボード(Sα)'}]},
+  {k:'base',l:'Ｂａｓｅ（7ｃｍ）＆Rail set',c:'gray',iri:8,p:863.8,sa:['base'],inc:[{key:'base',sub:'sml',m:1,l:'ベースボード(Sα・グレー)'}]},
+  {k:'back',l:'Sα　Ｂａｃｋboard',c:'',iri:16,p:215,sa:['back'],inc:[{key:'back',sub:'S',m:1,l:'バックボード(Sα)'}]},
+  {k:'side',l:'Ｓα　Ｓｉｄｅｂｏａｒｄ',c:'',iri:16,p:476.25,sa:['side'],inc:[{key:'side',sub:'S',m:1,l:'サイドボード(Sα)'}]},
+  {k:'door_sr',l:'Ｓα　door',c:'Red',iri:16,p:378.5,sa:['door_sr'],inc:[{key:'door',sub:'S',color:'sr',m:1,l:'扉(S) スモーキーレッド'}]},
+  {k:'door_sbl',l:'Ｓα　door',c:'Blue',iri:16,p:378.5,sa:['door_sbl'],inc:[{key:'door',sub:'S',color:'sbl',m:1,l:'扉(S) スモーキーブルー'}]},
+  {k:'door_sgr',l:'Ｓα　door',c:'Green',iri:16,p:378.5,sa:['door_sgr'],inc:[{key:'door',sub:'S',color:'sgr',m:1,l:'扉(S) スモーキーグリーン'}]},
+  {k:'shelf',l:'shelf',c:'gray',iri:32,p:154.1,sa:['shelf'],inc:[{key:'shelf',sub:'sml',m:1,l:'棚板(Sα・グレー)'}]},
+  {k:'jscrew',l:'connection screw',c:'black',iri:0,p:10,sa:['jscrew'],inc:[{key:'jointScrew_sml_bk',sub:'',m:1,l:'横連結ネジ Sα（ブラック）'}]},
+  {k:'cscrew',l:'blindfold screw',c:'gray',iri:0,p:10,sa:['cscrew'],inc:[{key:'capScrew_gy',sub:'',m:1,l:'目隠しネジ Sα（グレー）'}]},
+  {k:'rail',l:'Rail set',c:'gray',iri:0,p:75,sa:[],inc:[{key:'railLong',sub:'',m:2,l:'Sαサイドレール（長）'},{key:'railShort',sub:'',m:1,l:'Sαバックレール（短）'}]}
+];
+var SAPO_MISC=[{k:'lock',l:'その他の錠前'},{k:'work',l:'概算工事費'},{k:'carry',l:'運搬費'}];
+var SAPO_PORTS=['神戸港','東京湾'];
+var SAPO_CHK=[['pl','PackingList'],['inv','invoice'],['bl','BL'],['an','AN']];
+var SAPO_CACHE=null;
+function sapoNum(v){var n=parseFloat(String(v==null?'':v).replace(/[,，\s]/g,''));return isNaN(n)?null:n;}
+function sapoNoText(x){return (x.no||'')+(x.rev?'-R'+x.rev:'');}
+function sapoCalc(x){
+  var rows=SAPO_ROWS.map(function(r){
+    var v=(x.rows||{})[r.k]||{},q=sapoNum(v.qty),p=sapoNum(v.price);
+    return {r:r,q:q,p:p,amt:(q!=null&&p!=null)?Math.round(q*p*100)/100:null,box:(q!=null&&r.iri)?q/r.iri:null};
+  });
+  var sum=0,qty=0,box=0;rows.forEach(function(o){if(o.amt!=null)sum+=o.amt;if(o.q!=null)qty+=o.q;if(o.box!=null)box+=o.box;});
+  sum=Math.round(sum*100)/100;
+  var misc=SAPO_MISC.map(function(m){var v=(x.misc||{})[m.k]||{},q=sapoNum(v.qty),p=sapoNum(v.price);return {m:m,q:q,p:p,amt:(q!=null&&p!=null)?Math.round(q*p):null};});
+  var mt=0;misc.forEach(function(o){if(o.amt!=null)mt+=o.amt;});
+  return {rows:rows,sum:sum,sumUp:Math.ceil(sum-1e-9),qty:qty,box:Math.round(box*100)/100,misc:misc,miscTotal:mt,total:Math.ceil(sum-1e-9)+mt};
+}
+function sapoPrefix(fy){return 'R'+String((fy||spnFY())%100).padStart(2,'0')+'-';}
+function sapoNextNo(list,fy){
+  var pre=sapoPrefix(fy),m=0;
+  (list||[]).forEach(function(x){if(String(x.no||'').indexOf(pre)===0){var n=parseInt(String(x.no).slice(pre.length),10);if(n>m)m=n;}});
+  return pre+String(m+1).padStart(4,'0');
+}
+function sapoLastPrices(list){
+  var out={};SAPO_ROWS.forEach(function(r){out[r.k]=r.p;});
+  var l=(list||[]).slice().sort(function(a,b){return String(a.date||'')<String(b.date||'')?-1:1;});
+  l.forEach(function(x){SAPO_ROWS.forEach(function(r){var p=sapoNum(((x.rows||{})[r.k]||{}).price);if(p!=null)out[r.k]=p;});});
+  return out;
+}
+function sapoBlank(list,userName){
+  var pr=sapoLastPrices(list),rows={};SAPO_ROWS.forEach(function(r){rows[r.k]={qty:'',price:pr[r.k]};});
+  return {id:'sapo_'+Date.now(),no:sapoNextNo(list),rev:0,date:ykPOYmd(),due:'',subject:'',staff:gpStaffName(userName),port:SAPO_PORTS[0],
+    rows:rows,misc:{},portDate:'',whDate:'',wh:'amago',mode:'FCL',chk:{},memo:'',incIds:[],status:'発注',_new:true};
+}
+function sapoFmt(n,dec){if(n==null)return '';return dec?(Math.round(n*100)/100).toLocaleString('ja-JP',{maximumFractionDigits:2}):Math.round(n).toLocaleString();}
+function sapoJp(ymd){return ykPOJpDate(ymd)||String(ymd||'');}
+/* 印刷（Excel の印刷範囲 A1:H17 と同じ内容） */
+function sapoHTML(x){
+  var e=ykPOEsc,C=sapoCalc(x);
+  var css='@page{size:A4 portrait;margin:0}body{font-family:"MS PGothic","Yu Gothic","Meiryo",sans-serif;color:#000;margin:0;font-size:12px}'
+    +'.pg{width:210mm;box-sizing:border-box;padding:14mm 12mm;margin:0 auto}'
+    +'.hd{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}.ttl{font-size:26px;font-weight:700;letter-spacing:8px}.no{font-size:13px;font-weight:700}'
+    +'table{border-collapse:collapse}.f td{padding:3px 6px;font-size:13px}.f td.k{font-weight:700;width:28mm}.f td.v{border-bottom:1px solid #000;min-width:80mm}'
+    +'.stamp td{border:1px solid #000;width:20mm;text-align:center;font-size:11px}.stamp td.b{height:16mm;vertical-align:middle;font-size:13px}'
+    +'table.d{width:100%;margin-top:10px}table.d th,table.d td{border:1px solid #000;padding:4px 6px;font-size:12px;height:18px}table.d th{background:#d9d9d9}td.n{text-align:right;white-space:nowrap}'
+    +'tr.sm td{font-weight:700;font-size:13px}.memo{margin-top:10px;font-size:11px;white-space:pre-wrap}'
+    +'@media screen{body{background:#f3f4f6}.pg{background:#fff;margin:10px auto;box-shadow:0 2px 8px rgba(0,0,0,.15)}}';
+  var s='<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>'+e('Sα注文書_'+sapoNoText(x)+(x.subject?'_'+x.subject:''))+'</title><style>'+css+'</style></head><body><div class="pg">';
+  s+='<div class="hd"><div class="ttl">注　文　書</div><div class="no">㈱ＬＥＣ　　仕入№'+e(sapoNoText(x))+'</div></div>';
+  s+='<div style="display:flex;justify-content:space-between;align-items:flex-start"><table class="f">'
+    +'<tr><td class="k">物件名</td><td class="v">'+e(x.subject||'')+'</td></tr>'
+    +'<tr><td class="k">納品希望日</td><td class="v">'+e(sapoJp(x.due))+'</td></tr>'
+    +'<tr><td class="k">発注日</td><td class="v">'+e(sapoJp(x.date))+'</td></tr></table>'
+    +'<table class="stamp"><tr><td>承　認</td><td>担　当</td></tr><tr><td class="b"></td><td class="b">'+e(x.staff||'')+'</td></tr></table></div>';
+  s+='<table class="d"><thead><tr><th style="width:38%">名称</th><th>色</th><th>入数</th><th>単価</th><th>数量</th><th>小計</th></tr></thead><tbody>';
+  C.rows.forEach(function(o){
+    s+='<tr><td>'+e(o.r.l)+'</td><td>'+e(o.r.c)+'</td><td class="n">'+(o.r.iri||'')+'</td><td class="n">'+sapoFmt(o.p,1)+'</td><td class="n">'+sapoFmt(o.q)+'</td><td class="n">'+sapoFmt(o.amt,1)+'</td></tr>';
+  });
+  s+='<tr class="sm"><td>'+e(x.port||'')+'</td><td colspan="3" style="text-align:right">仕入合計</td><td class="n">'+sapoFmt(C.qty)+'</td><td class="n">'+sapoFmt(C.sumUp)+'</td></tr>';
+  s+='</tbody></table>';
+  if(String(x.memo||'').trim())s+='<div class="memo">'+e(x.memo)+'</div>';
+  s+='</div></body></html>';
+  return s;
+}
+/* Excel（Excel の注文書と同じ並び。諸費用・総仕入コストまで） */
+function sapoXlsx(x){
+  var st=spnStyles(),S=spnSheet(sapoNoText(x).replace(/[\\\/?*\[\]:]/g,'-').slice(0,31)||'注文書');
+  var sT=st.id({font:{b:1,sz:18},h:'center'}),sNo=st.id({font:{b:1,sz:11}}),sK=st.id({font:{b:1,sz:10},border:1}),sV=st.id({font:{sz:10},border:1});
+  var sH=st.id({font:{b:1,sz:10},fill:'D9D9D9',border:1,h:'center'}),sTx=st.id({font:{sz:10},border:1}),sN=st.id({font:{sz:10},border:1,h:'right',num:1}),sD=st.id({font:{sz:10},border:1,h:'right',dec:1});
+  var sB=st.id({font:{b:1,sz:11},border:1,h:'right',num:1}),sBL=st.id({font:{b:1,sz:11},border:1});
+  var C=sapoCalc(x);
+  S.set(1,1,'　注　文　書　',sT);S.merges.push('A1:D1');S.set(1,5,'㈱ＬＥＣ　　仕入№'+sapoNoText(x),sNo);
+  S.set(2,1,'物件名',sK);S.set(2,2,x.subject||'',sV);S.merges.push('B2:F2');S.set(2,7,'承　認',sH);S.set(2,8,'担　当',sH);
+  S.set(3,1,'納品希望日',sK);S.set(3,2,sapoJp(x.due),sV);S.set(3,4,'発注日：',sK);S.set(3,5,sapoJp(x.date),sV);S.set(3,7,'',sV);S.set(3,8,x.staff||'',sV);
+  ['名称','色','入数','単価','数量','箱数','小計'].forEach(function(t,i){S.set(5,i+1,t,sH);});
+  C.rows.forEach(function(o,i){var r=6+i;
+    S.set(r,1,o.r.l,sTx);S.set(r,2,o.r.c,sTx);S.set(r,3,o.r.iri||'',sN);S.set(r,4,o.p==null?'':o.p,sD);S.set(r,5,o.q==null?'':o.q,sN);S.set(r,6,o.box==null?'':Math.round(o.box*100)/100,sD);S.set(r,7,o.amt==null?'':o.amt,sD);});
+  var r=6+C.rows.length;
+  S.set(r,1,x.port||'',sBL);S.set(r,5,'仕入合計',sBL);S.set(r,6,C.qty,sB);S.set(r,7,C.sumUp,sB);
+  S.set(r+1,5,'箱数',sBL);S.set(r+1,6,C.box,st.id({font:{b:1,sz:11},border:1,h:'right',dec:1}));
+  r+=3;
+  [['項目',1],['数量',2],['単価',4],['金額',5]].forEach(function(a){S.set(r,a[1],a[0],sH);});r++;
+  C.misc.forEach(function(o){S.set(r,1,o.m.l,sTx);S.set(r,2,o.q==null?'':o.q,sN);S.set(r,4,o.p==null?'':o.p,sN);S.set(r,5,o.amt==null?'':o.amt,sN);r++;});
+  S.set(r,4,'諸費用合計',sBL);S.set(r,5,C.miscTotal,sB);r+=2;
+  S.set(r,7,'総仕入コスト',sBL);S.set(r+1,7,C.total,sB);r+=3;
+  if(String(x.memo||'').trim())String(x.memo).split('\n').forEach(function(l){S.set(r++,1,l,st.id({font:{sz:10}}));});
+  S.widths=[30,9,7,10,11,9,16,10];S.print={paper:9,land:false};
+  return spnBook([S],st);
+}
+/* ===== 画面 ===== */
+function sapoCanEdit(me){return roleOf(me)!=='sales'||isFreeEditor(me);}
+function sapoLoad(cb){prosLoad(SAPO_FK,function(l){SAPO_CACHE=l||[];cb(SAPO_CACHE);});}
+function sapoSave(x,del,txt,me,cb){
+  var at=spnYmdHm(new Date()),by=userDisplayName(me)||me||'';
+  var it=del?x:Object.assign({},x,{status:'発注',updatedAt:at,updatedBy:by,hist:(x.hist||[]).concat(txt?[{at:at,by:by,txt:txt}]:[])});
+  it=Object.assign({},it);delete it._new;
+  prosSave(SAPO_FK,it,del,me,function(ok,l){if(l)SAPO_CACHE=l;cb(ok,l,it);});
+}
+function SaPOPanel(p){
+  var list=us(SAPO_CACHE||[]),cur=us(null),busy=us(false),need=us(null),incFor=us(null);
+  var me=p.userName||curUserName(),canEdit=sapoCanEdit(me);
+  function open(y){cur[1](JSON.parse(JSON.stringify(y)));try{localStorage.setItem('lec_sapo_open',y.id);}catch(e){}}
+  function load(){busy[1](true);sapoLoad(function(l){list[1](l);busy[1](false);
+    if(!cur[0]){var keep=null;try{keep=localStorage.getItem('lec_sapo_open');}catch(e){}var f=keep&&l.find(function(x){return x.id===keep;});cur[1](f?JSON.parse(JSON.stringify(f)):sapoBlank(l,me));}});
+    prosLoad(saFk(spnFY()),function(l){need[1](saTotals(l||[]));});}
+  ue(function(){load();},[]);
+  var x=cur[0];
+  function set(k,v){var n=Object.assign({},cur[0]);n[k]=v;cur[1](n);}
+  function setRow(rk,f,v){var rows=Object.assign({},cur[0].rows);rows[rk]=Object.assign({},rows[rk]||{});rows[rk][f]=v;set('rows',rows);}
+  function setMisc(mk,f,v){var m=Object.assign({},cur[0].misc);m[mk]=Object.assign({},m[mk]||{});m[mk][f]=v;set('misc',m);}
+  function save(after){
+    if(!canEdit){p.toast&&p.toast('営業アカウントでは保存できません');return;}
+    if(!String(x.subject||'').trim()){p.toast&&p.toast('物件名を入れてください');return;}
+    if(!String(x.no||'').trim()){p.toast&&p.toast('仕入№を入れてください');return;}
+    var dup=list[0].find(function(y){return y.id!==x.id&&sapoNoText(y)===sapoNoText(x);});
+    if(dup){p.toast&&p.toast('同じ番号（'+sapoNoText(x)+'）の注文書があります');return;}
+    busy[1](true);
+    sapoSave(x,false,x._new?'作成':'保存',me,function(ok,l,it){busy[1](false);if(l)list[1](l);open(it);
+      if(!ok&&prosCloudOk()){p.toast&&p.toast('保存できませんでした。もう一度お試しください');return;}
+      p.toast&&p.toast(ok?'保存しました（'+sapoNoText(it)+'）':(TRAINING?'トレーニングのため保存はしません':'クラウドに接続できないため、この画面の中だけで保存しました'));
+      if(after)after(it);});
+  }
+  function pdf(){save(function(it){if(!openPrintWindow(sapoHTML(it)))p.toast&&p.toast('ポップアップを許可してください');});}
+  function xlsx(){save(function(it){try{ykPODownload(sapoXlsx(it),'Sα注文書_'+sapoNoText(it)+(it.subject?'_'+String(it.subject).replace(/[\\\/:*?"<>|\r\n]+/g,' ').slice(0,30):'')+'.xlsx');}catch(e){p.toast&&p.toast('Excel を作れませんでした: '+e.message);}});}
+  if(!x)return h('div',{style:{padding:10,fontSize:12,color:'var(--g500)'}},'読み込み中…');
+  var C=sapoCalc(x),N=need[0];
+  var inp={fontSize:12,padding:'3px 6px',boxSizing:'border-box'},lb={fontSize:11,color:'var(--g500)',display:'block'};
+  var th={padding:'4px 6px',fontSize:11,background:'#F5F3FF',borderBottom:'2px solid #C4B5FD',whiteSpace:'nowrap'},td={padding:'2px 4px',fontSize:12,borderBottom:'1px solid var(--g100)',whiteSpace:'nowrap'};
+  var tdn=Object.assign({},td,{textAlign:'right'}),ref=Object.assign({},tdn,{background:'#FFFBEB',color:'#92400E'});
+  function needOf(r){if(!N||!r.sa.length)return null;var n=0;r.sa.forEach(function(k){var v=N.items[k];if(v)n+=v.kak+v.kari+v.mi;});return n;}
+  function boxed(r,n){return (n!=null&&r.iri)?Math.ceil(n/r.iri)*r.iri:n;}
+  var rv=function(rk,f){var v=((x.rows||{})[rk]||{})[f];return v==null?'':v;};
+  var mv=function(mk,f){var v=((x.misc||{})[mk]||{})[f];return v==null?'':v;};
+  return h('div',{'data-sapo':1,style:{padding:'8px 4px'}},
+    h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
+      h('div',{style:{fontSize:15,fontWeight:800,color:'#6D28D9'}},'◆ Sα（新台湾製）注文書'),
+      h('select',{className:'inp','data-sapopick':1,style:{fontSize:12},value:x._new?'':x.id,onChange:function(e){var y=list[0].find(function(z){return z.id===e.target.value;});if(y)open(y);}},
+        h('option',{value:''},x._new?'（新しい注文書）':'—'),
+        list[0].slice().sort(function(a,b){return a.no<b.no?1:-1;}).map(function(y){return h('option',{key:y.id,value:y.id},sapoNoText(y)+'　'+(y.subject||''));})),
+      canEdit?h('button',{className:'btn btn-xs btn-ol','data-saponew':1,onClick:function(){cur[1](sapoBlank(list[0],me));try{localStorage.removeItem('lec_sapo_open');}catch(e){}}},'＋ 新しく作る'):null,
+      (canEdit&&!x._new)?h('button',{className:'btn btn-xs btn-ol','data-saporev':1,title:'出し直すとき（R27-0001 → R27-0001-R1）',onClick:function(){if(confirm('改訂版（'+x.no+'-R'+((x.rev||0)+1)+'）にしますか？'))set('rev',(x.rev||0)+1);}},'🔁 改訂版にする'):null,
+      busy[0]?h('span',{style:{fontSize:11,color:'var(--g500)'}},'…'):null),
+    h('div',{style:{display:'grid',gridTemplateColumns:'150px 1fr 140px 140px 110px',gap:8,marginTop:8,maxWidth:980}},
+      h('label',null,h('span',{style:lb},'仕入№'),h('input',{className:'inp','data-sapono':1,value:x.no||'',disabled:!canEdit,onChange:function(e){set('no',e.target.value.trim());},style:Object.assign({},inp,{width:'100%',fontFamily:'monospace'})}),x.rev?h('div',{style:{fontSize:10,color:'#6D28D9'}},'改訂 R'+x.rev):null),
+      h('label',null,h('span',{style:lb},'物件名（お客様名）'),h('input',{className:'inp','data-saposubj':1,value:x.subject||'',disabled:!canEdit,placeholder:'例: 2027年3月神戸港（扉以外）',onChange:function(e){set('subject',e.target.value);},style:Object.assign({},inp,{width:'100%'})})),
+      h('label',null,h('span',{style:lb},'納品希望日'),h('input',{className:'inp',type:'date',value:x.due||'',disabled:!canEdit,onChange:function(e){set('due',e.target.value);},style:Object.assign({},inp,{width:'100%'})})),
+      h('label',null,h('span',{style:lb},'発注日'),h('input',{className:'inp',type:'date',value:x.date||'',disabled:!canEdit,onChange:function(e){set('date',e.target.value);},style:Object.assign({},inp,{width:'100%'})})),
+      h('label',null,h('span',{style:lb},'担当'),h('input',{className:'inp',value:x.staff||'',disabled:!canEdit,onChange:function(e){set('staff',e.target.value);},style:Object.assign({},inp,{width:'100%'})}))),
+    h('div',{style:{display:'flex',gap:8,marginTop:6,alignItems:'flex-end',flexWrap:'wrap'}},
+      h('label',null,h('span',{style:lb},'港'),h('select',{className:'inp',value:x.port||'',disabled:!canEdit,onChange:function(e){set('port',e.target.value);},style:inp},SAPO_PORTS.concat(SAPO_PORTS.indexOf(x.port)<0&&x.port?[x.port]:[]).map(function(v){return h('option',{key:v,value:v},v);}))),
+      h('label',null,h('span',{style:lb},'コンテナ'),h('select',{className:'inp',value:x.mode||'FCL',disabled:!canEdit,onChange:function(e){set('mode',e.target.value);},style:inp},[['FCL','コンテナ（FCL）'],['LCL','混載（LCL）']].map(function(v){return h('option',{key:v[0],value:v[0]},v[1]);}))),
+      h('label',null,h('span',{style:lb},'入港希望日'),h('input',{className:'inp',type:'date',value:x.portDate||'',disabled:!canEdit,onChange:function(e){set('portDate',e.target.value);},style:inp})),
+      h('label',null,h('span',{style:lb},'倉庫入庫日'),h('input',{className:'inp',type:'date',value:x.whDate||'',disabled:!canEdit,onChange:function(e){set('whDate',e.target.value);},style:inp})),
+      h('label',null,h('span',{style:lb},'入庫倉庫'),h('select',{className:'inp',value:x.wh||'amago',disabled:!canEdit,onChange:function(e){set('wh',e.target.value);},style:inp},WH_IDS.map(function(w){return h('option',{key:w,value:w},(WH_MAP[w]||{}).n||w);})))),
+    h('div',{style:{overflowX:'auto',marginTop:10}},
+      h('table',{'data-sapotable':1,style:{borderCollapse:'collapse'}},
+        h('thead',null,h('tr',null,['名称','色','入数','単価（円）','数量','箱数','小計'].map(function(c,i){return h('th',{key:i,style:th},c);}),
+          h('th',{style:Object.assign({},th,{background:'#FEF3C7'}),title:'「◆ Sα 必要部材」の未確定も含む必要数（印刷しません）'},'参考: 必要数'),
+          h('th',{style:Object.assign({},th,{background:'#FEF3C7'})},'箱合わせ'),h('th',{style:Object.assign({},th,{background:'#FEF3C7'})},'残る数'))),
+        h('tbody',null,C.rows.map(function(o){
+          var r=o.r,n=needOf(r),bx=boxed(r,n),rest=(o.q!=null&&n!=null)?o.q-n:null;
+          return h('tr',{key:r.k,'data-saporow':r.k},
+            h('td',{style:td},r.l),h('td',{style:td},r.c),h('td',{style:tdn},r.iri||''),
+            h('td',{style:td},h('input',{className:'inp','data-sapoprice':r.k,value:rv(r.k,'price'),disabled:!canEdit,inputMode:'decimal',onChange:function(e){setRow(r.k,'price',e.target.value);},style:Object.assign({},inp,{width:80,textAlign:'right'})})),
+            h('td',{style:td},h('input',{className:'inp','data-sapoqty':r.k,value:rv(r.k,'qty'),disabled:!canEdit,inputMode:'numeric',onChange:function(e){setRow(r.k,'qty',e.target.value);},style:Object.assign({},inp,{width:80,textAlign:'right'})})),
+            h('td',{style:tdn},o.box==null?'':sapoFmt(o.box,1)),h('td',{style:Object.assign({},tdn,{fontWeight:700}),'data-sapoamt':r.k},sapoFmt(o.amt,1)),
+            h('td',{style:ref},n==null?'—':sapoFmt(n)),
+            h('td',{style:ref},bx==null?'—':(canEdit?h('button',{className:'btn btn-xs btn-ol','data-sapofill':r.k,title:'この数を数量に入れる',style:{fontSize:10,padding:'0 6px'},onClick:function(){setRow(r.k,'qty',String(bx));}},sapoFmt(bx)):sapoFmt(bx))),
+            h('td',{style:Object.assign({},ref,{color:rest!=null&&rest<0?'#c53030':'#92400E',fontWeight:rest!=null&&rest<0?800:400})},rest==null?'—':sapoFmt(rest)));
+        }),
+        h('tr',null,h('td',{style:Object.assign({},td,{fontWeight:800})},x.port||''),h('td',{colSpan:3,style:Object.assign({},tdn,{fontWeight:800})},'仕入合計'),
+          h('td',{style:Object.assign({},tdn,{fontWeight:800})},sapoFmt(C.qty)),h('td',{style:Object.assign({},tdn,{fontWeight:800})},sapoFmt(C.box,1)),
+          h('td',{style:Object.assign({},tdn,{fontWeight:900,fontSize:14}),'data-saposum':1},'¥'+sapoFmt(C.sumUp)),h('td',{colSpan:3,style:Object.assign({},td,{fontSize:10,color:'var(--g500)'})},N?'参考は「◆ Sα 必要部材」の確定＋仮注文未だ＋未確定':''))))),
+    h('div',{style:{display:'flex',gap:16,marginTop:10,flexWrap:'wrap',alignItems:'flex-start'}},
+      h('table',{style:{borderCollapse:'collapse'}},h('tbody',null,
+        h('tr',null,['諸費用','数量','単価','金額'].map(function(c,i){return h('th',{key:i,style:th},c);})),
+        C.misc.map(function(o){return h('tr',{key:o.m.k},h('td',{style:td},o.m.l),
+          h('td',{style:td},h('input',{className:'inp','data-sapomiscq':o.m.k,value:mv(o.m.k,'qty'),disabled:!canEdit,onChange:function(e){setMisc(o.m.k,'qty',e.target.value);},style:Object.assign({},inp,{width:70,textAlign:'right'})})),
+          h('td',{style:td},h('input',{className:'inp','data-sapomiscp':o.m.k,value:mv(o.m.k,'price'),disabled:!canEdit,onChange:function(e){setMisc(o.m.k,'price',e.target.value);},style:Object.assign({},inp,{width:90,textAlign:'right'})})),
+          h('td',{style:tdn},sapoFmt(o.amt)));}),
+        h('tr',null,h('td',{colSpan:3,style:Object.assign({},tdn,{fontWeight:700})},'諸費用合計'),h('td',{style:Object.assign({},tdn,{fontWeight:700})},sapoFmt(C.miscTotal))),
+        h('tr',null,h('td',{colSpan:3,style:Object.assign({},tdn,{fontWeight:900})},'総仕入コスト'),h('td',{style:Object.assign({},tdn,{fontWeight:900,fontSize:14}),'data-sapototal':1},'¥'+sapoFmt(C.total))))),
+      h('label',{style:{flex:'1 1 300px'}},h('span',{style:lb},'備考（印刷にも出ます）'),h('textarea',{className:'inp',rows:4,value:x.memo||'',disabled:!canEdit,onChange:function(e){set('memo',e.target.value);},style:Object.assign({},inp,{width:'100%'})}))),
+    h('div',{style:{display:'flex',gap:6,marginTop:10,flexWrap:'wrap'}},
+      canEdit?h('button',{className:'btn btn-nv','data-saposave':1,disabled:busy[0],onClick:function(){save();}},'💾 保存'):null,
+      h('button',{className:'btn btn-ol','data-sapopdf':1,disabled:busy[0],onClick:pdf},'🖨 PDF（印刷）'),
+      h('button',{className:'btn btn-ol','data-sapoxlsx':1,disabled:busy[0],onClick:xlsx},'📥 Excel'),
+      (canEdit&&!x._new)?h('button',{className:'btn btn-gn','data-sapoinc':1,onClick:function(){incFor[1](x);}},'📅 入庫予定に登録'):null),
+    h('div',{style:{fontSize:10,color:'var(--g500)',marginTop:6}},'保存・PDF・Excel を出すと「📋 発注書一覧」→「◆ Sα」に載ります（採番表の代わり）。'),
+    incFor[0]?h(SaPOIncModal,{po:incFor[0],userName:me,toast:p.toast,onClose:function(){incFor[1](null);},onDone:function(it){open(it);sapoLoad(function(l){list[1](l);});}}):null
+  );
+}
+/* 入庫予定に登録（分納は何回でも） */
+function sapoIncDone(no,k){var n=0;poIncOf(no).forEach(function(inc){(inc.items||[]).forEach(function(it){if(it.sapoRow===k&&it.poMain)n+=parseInt(it.poQty,10)||0;});});return n;}
+function SaPOIncModal(p){
+  var x=p.po,C=sapoCalc(x);
+  var wh=us(x.wh||'amago'),dt=us(x.whDate||'');
+  var qs=us(function(){var o={};C.rows.forEach(function(r){if(r.q){var rest=r.q-sapoIncDone(sapoNoText(x),r.r.k);o[r.r.k]=rest>0?String(rest):'';}});return o;});
+  function reg(){
+    if(springDeny([wh[0]],p.toast))return;
+    var items=[];
+    C.rows.forEach(function(r){var q=parseInt(qs[0][r.r.k],10)||0;if(q<=0)return;
+      r.r.inc.forEach(function(ic,i){items.push({lineId:'sa',key:ic.key,sub:ic.sub||'',color:ic.color||'',qty:q*ic.m,label:ic.l,sapoRow:r.r.k,poMain:i===0,poQty:q});});});
+    if(!items.length){p.toast&&p.toast('今回入る数を入れてください');return;}
+    var no=sapoNoText(x),d=dt[0]||'';
+    var id=nextIncId++;
+    INCOMING.push({id:id,date:td2(),expectedDate:d,wh:wh[0],items:items,status:'予定',poNo:no,poKey:d,note:'Sα 注文書 '+no+' '+(x.subject||'')+(d?'':'【入庫日未定】')});
+    saveAll();cloudSave(p.userName);
+    var it=Object.assign({},x,{incIds:(x.incIds||[]).concat([id]),wh:wh[0],whDate:d||x.whDate||''});
+    sapoSave(it,false,'入庫予定に登録（'+((WH_MAP[wh[0]]||{}).s||wh[0])+'・'+(d||'入庫日未定')+'）',p.userName,function(ok,l,saved){p.onDone&&p.onDone(saved);});
+    p.toast&&p.toast('入庫予定に登録しました（'+no+'・'+(d?d.replace(/-/g,'/'):'入庫日未定')+'・'+((WH_MAP[wh[0]]||{}).s||wh[0])+'）');
+    p.onClose();
+  }
+  var td={padding:'3px 6px',fontSize:12,borderBottom:'1px solid var(--g100)'};
+  return h(Modal,{show:true,title:'📅 入庫予定に登録 — '+sapoNoText(x),w:640,onClose:p.onClose,
+    footer:h('div',{style:{display:'flex',gap:6,justifyContent:'flex-end'}},h('button',{className:'btn btn-ol',onClick:p.onClose},'キャンセル'),h('button',{className:'btn btn-gn','data-sapoincok':1,onClick:reg},'登録'))},
+    h('div',{style:{display:'flex',gap:8,marginBottom:8}},
+      h('label',null,h('span',{style:{fontSize:11,display:'block'}},'入庫倉庫'),h('select',{className:'inp','data-sapoincwh':1,value:wh[0],onChange:function(e){wh[1](e.target.value);}},WH_IDS.map(function(w){return h('option',{key:w,value:w},(WH_MAP[w]||{}).n||w);}))),
+      h('label',null,h('span',{style:{fontSize:11,display:'block'}},'入庫日（未定なら空欄）'),h('input',{className:'inp',type:'date','data-sapoincdt':1,value:dt[0],onChange:function(e){dt[1](e.target.value);}}))),
+    h('table',{style:{borderCollapse:'collapse',width:'100%'}},h('tbody',null,
+      h('tr',null,['名称','色','発注数','登録済み','今回入る数'].map(function(c,i){return h('th',{key:i,style:Object.assign({},td,{background:'#F5F3FF',fontSize:11})},c);})),
+      C.rows.filter(function(r){return r.q;}).map(function(r){var done=sapoIncDone(sapoNoText(x),r.r.k);
+        return h('tr',{key:r.r.k},h('td',{style:td},r.r.l),h('td',{style:td},r.r.c),h('td',{style:Object.assign({},td,{textAlign:'right'})},sapoFmt(r.q)),h('td',{style:Object.assign({},td,{textAlign:'right'})},sapoFmt(done)),
+          h('td',{style:td},h('input',{className:'inp','data-sapoincq':r.r.k,value:qs[0][r.r.k]||'',inputMode:'numeric',onChange:function(e){var o=Object.assign({},qs[0]);o[r.r.k]=e.target.value;qs[1](o);},style:{width:90,textAlign:'right'}})));}))),
+    h('div',{style:{fontSize:10,color:'var(--g500)',marginTop:6,lineHeight:1.6}},'Rail set は 1組＝サイドレール（長）2本＋バックレール（短）1本 で入庫予定に入れます。入庫処理は「入庫予定」の一覧で行います。')
+  );
+}
+/* 一覧（採番表の代わり） */
+function SaPOListPanel(p){
+  var list=us(SAPO_CACHE||[]),q=us('');
+  var me=p.userName||curUserName(),canEdit=sapoCanEdit(me);
+  ue(function(){sapoLoad(function(l){list[1](l);});},[]);
+  function upd(x,k,v,txt){var it=Object.assign({},x);it[k]=v;sapoSave(it,false,txt,me,function(ok,l){if(l)list[1](l);if(!ok&&prosCloudOk())p.toast&&p.toast('保存できませんでした');});}
+  var kw=q[0].trim().toLowerCase();
+  var L=list[0].filter(function(x){return !kw||(sapoNoText(x)+' '+(x.subject||'')+' '+(x.port||'')).toLowerCase().indexOf(kw)>=0;}).sort(function(a,b){return sapoNoText(a)<sapoNoText(b)?-1:1;});
+  var th={padding:'4px 6px',fontSize:11,background:'#F5F3FF',borderBottom:'2px solid #C4B5FD',whiteSpace:'nowrap'},td={padding:'3px 6px',fontSize:12,borderBottom:'1px solid var(--g100)',whiteSpace:'nowrap'};
+  function incText(x){var inc=poIncOf(sapoNoText(x));if(!inc.length)return '—';var done=inc.filter(function(i){return i.status==='入庫済';}).length;var o=poIncOtherNote(inc);return (done===inc.length?'入庫済':(done?'一部入庫':'入庫予定'))+(o?'（'+o+'）':'');}
+  function openIt(x){try{localStorage.setItem('lec_sapo_open',x.id);}catch(e){}SAPO_CACHE=list[0];gpPOSetVendor('SA');p.onOpen&&p.onOpen();}
+  return h('div',{'data-sapolist':1,style:{padding:'8px 4px'}},
+    h('div',{style:{display:'flex',gap:8,alignItems:'center',marginBottom:6}},
+      h('b',{style:{color:'#6D28D9'}},'◆ Sα 注文書の一覧（採番表）'),
+      h('input',{className:'inp',placeholder:'番号・物件名で検索',value:q[0],onChange:function(e){q[1](e.target.value);},style:{fontSize:12,width:200}}),
+      h('button',{className:'btn btn-xs btn-nv',onClick:function(){try{localStorage.removeItem('lec_sapo_open');}catch(e){}gpPOSetVendor('SA');p.onOpen&&p.onOpen();}},'＋ 注文書を作る')),
+    h('div',{style:{overflowX:'auto'}},h('table',{style:{borderCollapse:'collapse'}},
+      h('thead',null,h('tr',null,['注文日','No.','お客様名（物件名）','港','入港希望日','倉庫入庫日','コンテナ'].concat(SAPO_CHK.map(function(c){return c[1];})).concat(['仕入合計','入庫','']).map(function(c,i){return h('th',{key:i,style:th},c);}))),
+      h('tbody',null,L.length?L.map(function(x){var C=sapoCalc(x);
+        return h('tr',{key:x.id,'data-sapolistrow':sapoNoText(x)},
+          h('td',{style:td},x.date||''),h('td',{style:Object.assign({},td,{fontFamily:'monospace',fontWeight:700})},sapoNoText(x)),h('td',{style:td},x.subject||''),h('td',{style:td},x.port||''),
+          h('td',{style:td},x.portDate||''),h('td',{style:td},x.whDate||''),h('td',{style:td},x.mode==='LCL'?'混載（LCL）':'FCL'),
+          SAPO_CHK.map(function(c){var on=!!(x.chk||{})[c[0]];return h('td',{key:c[0],style:Object.assign({},td,{textAlign:'center'})},
+            h('input',{type:'checkbox',checked:on,disabled:!canEdit,'data-sapochk':sapoNoText(x)+'|'+c[0],onChange:function(){var ch=Object.assign({},x.chk||{});ch[c[0]]=!on;upd(x,'chk',ch,c[1]+(on?' のチェックを外した':' をチェック'));}}));}),
+          h('td',{style:Object.assign({},td,{textAlign:'right'})},'¥'+sapoFmt(C.sumUp)),h('td',{style:td,'data-sapoincst':sapoNoText(x)},incText(x)),
+          h('td',{style:td},
+            h('button',{className:'btn btn-xs btn-ol',onClick:function(){openIt(x);}},'開く'),
+            h('button',{className:'btn btn-xs btn-ol',style:{marginLeft:3},onClick:function(){if(!openPrintWindow(sapoHTML(x)))p.toast&&p.toast('ポップアップを許可してください');}},'PDF'),
+            canEdit?h('button',{className:'btn btn-xs btn-ol',style:{marginLeft:3,color:'#c53030'},onClick:function(){if(!confirm(sapoNoText(x)+' を一覧から削除しますか？'))return;sapoSave(x,true,'',me,function(ok,l){if(l)list[1](l);});}},'削除'):null));
+      }):h('tr',null,h('td',{colSpan:14,style:Object.assign({},td,{color:'var(--g500)'})},'まだありません')))))
+  );
+}
 /* ===== 発注書タブ: 業者を選ぶ（八木熊＝今の画面、6社＝共通の注文書） ===== */
 function POVendorPanel(p){
   var vs=us(gpPOGetVendor()),vid=vs[0];
@@ -22481,8 +22844,9 @@ function POVendorPanel(p){
         return h(React.Fragment,{key:c[0]},h('span',{style:sep},c[1]),grp(c[0]).map(function(v){return btn(v.id,v.short);}));
       }),
       h('span',{style:sep},'人工'),grp('ninku').filter(function(v){return !v.imp;}).map(function(v){return btn(v.id,v.short);}),
-      h('span',{style:{fontSize:10,color:'var(--g400)'}},'（ほかの人工は先方のPDFを「📋 発注書一覧」→「人工」で取り込みます）')),
-    vid==='YK'?h(YkPOPanel,{key:'YK',toast:p.toast,userName:p.userName}):h(GpPOPanel,{key:vid,vendor:vid,toast:p.toast,userName:p.userName})
+      h('span',{style:{fontSize:10,color:'var(--g400)'}},'（ほかの人工は先方のPDFを「📋 発注書一覧」→「人工」で取り込みます）'),
+      h('span',{style:sep},'台湾'),btn('SA','◆ Sα')/* v20.71 */),
+    vid==='SA'?h(SaPOPanel,{key:'SA',toast:p.toast,userName:p.userName}):vid==='YK'?h(YkPOPanel,{key:'YK',toast:p.toast,userName:p.userName}):h(GpPOPanel,{key:vid,vendor:vid,toast:p.toast,userName:p.userName})
   );
 }
 function GpPOPanel(p){
@@ -24461,7 +24825,7 @@ function spnBuildXlsx(R,D,fy,at,hist){
 var PROS_STATUS=['見込み','受注','失注'];
 var PROS_WHS=[['','未定'],['kashiwa','新柏'],['amago','尼高'],['sapporo','札幌'],['honsha','本社']];
 var PROS_CACHE={};
-function prosRowId(fy){var p=String(fy).split('|');return 'spring'+p[0]+(p[1]==='sa'?'-sa':'-prospects');}/* v20.70: fy に '2027|sa' を渡すと Sα 必要部材の行 */
+function prosRowId(fy){if(String(fy).indexOf('row:')===0)return String(fy).slice(4);/* v20.71: 'row:sa-po' など行を直接 */var p=String(fy).split('|');return 'spring'+p[0]+(p[1]==='sa'?'-sa':'-prospects');}/* v20.70: fy に '2027|sa' を渡すと Sα 必要部材の行 */
 function prosNorm(d){
   var l=(d&&Array.isArray(d.list))?d.list:[];
   return {list:l.filter(function(x){return x&&x.id;}).map(function(x){return Object.assign({status:'見込み',wh:'',items:{},hist:[]},x);})};
@@ -25119,6 +25483,7 @@ function POListTabs(p){
   function pick(k){try{localStorage.setItem('lec_polist_tab',k);}catch(e){}tab[1](k);}
   function cnt(k){
     if(k==='yk')return Object.keys(YK_PO_LIST||{}).filter(function(n){return YK_PO_LIST[n]&&!YK_PO_LIST[n].del;}).length;
+    if(k==='sa')return (SAPO_CACHE||[]).length;/* v20.71 */
     return Object.keys(GP_PO_LIST||{}).filter(function(n){var r=GP_PO_LIST[n];return r&&!r.del&&r.cat===k;}).length;
   }
   return h('div',null,
@@ -25134,6 +25499,7 @@ function POListTabs(p){
           c.l,n?h('span',{style:{fontSize:10,fontWeight:600,marginLeft:4,color:'var(--g500)'}},'('+n+')'):null);
       })),
     tab[0]==='ir'?h(IrPanel,{toast:p.toast,userName:p.userName,isReadOnly:p.isReadOnly}):
+    tab[0]==='sa'?h(SaPOListPanel,{toast:p.toast,userName:p.userName,onOpen:p.onOpen}):/* v20.71 */
     tab[0]==='yk'?h(YkPOListPanel,{toast:p.toast,userName:p.userName,isReadOnly:p.isReadOnly,onOpen:function(){gpPOSetVendor('YK');p.onOpen&&p.onOpen();}})
     :h(GpPOListPanel,{key:tab[0],cat:tab[0],toast:p.toast,userName:p.userName,isReadOnly:p.isReadOnly,onOpen:p.onOpen})
   );
