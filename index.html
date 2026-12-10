@@ -7260,6 +7260,17 @@ function validateLogin(nm,pw,users){
    ・Supabase が読めない環境（検証用など）では AUTH_ON=false で従来のログイン（クラウドにはつながらない）。 */
 var AUTH_ON=false;try{AUTH_ON=!!(supaClient&&supaClient.auth&&supaClient.auth.mfa);}catch(e){}
 var AUTH_MEMBERS_ID='auth-members';
+/* v20.65: 自動ログアウト。2段階認証のとき、最後の操作（マウス・キーボード・クリック・スクロール）から1時間たったらログアウトする。
+   ・予告は出さない。時間は全員一律（画面では変えない）。AUTO_LOGOUT_EXEMPT の人だけ対象外。
+   ・最後の操作の時刻は localStorage 'lec_last_active' に置く → 同じブラウザのほかのタブの操作も「操作中」に数える。
+   ・スリープ明け・ページの開き直しでも、前の操作から1時間を過ぎていればログアウト（authFinish で判定）。 */
+var AUTO_LOGOUT_MS=60*60*1000;
+var AUTO_LOGOUT_TICK=30000;/* 何ミリ秒ごとに時間切れを見るか（テストでは短くする） */
+var AUTO_LOGOUT_EXEMPT=['中辻'];
+function autoLogoutExempt(name){return springNameHas(name,AUTO_LOGOUT_EXEMPT);}
+function markActive(){lsSet('lec_last_active',String(Date.now()));}
+var AUTO_LOGOUT_TEXT='1時間操作がなかったため、自動でログアウトしました。もう一度ログインしてください';
+function lastActiveAge(){var t=+(lsGet('lec_last_active')||0);return t?Date.now()-t:0;}
 function authEmailNorm(s){return String(s||'').trim().toLowerCase();}
 function authEmailOk(s){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authEmailNorm(s));}
 function findUserByEmail(em,users){em=authEmailNorm(em);if(!em)return null;return (users||USERS).find(function(u){return authEmailNorm(u.email)===em;})||null;}
@@ -13095,7 +13106,7 @@ function App(){
     authBusy[1](true);authMsg[1]('');
     supaClient.auth.signInWithPassword({email:em,password:pw}).then(function(r){
       if(r&&r.error){authFail(authErrText(r.error));return;}
-      lsSet('lec_auth_email',em);authPw[1]('');authCheck();
+      lsSet('lec_auth_email',em);authPw[1]('');markActive();authCheck();/* パスワードを入れた＝操作した（自動ログアウトの時計を戻す） */
     }).catch(function(e){authFail(authErrText(e));});
   }
   /* 認証アプリの登録を始める（QRコードを出す）。途中でやめた登録が残っていれば消してから */
@@ -13119,7 +13130,7 @@ function App(){
   function authVerify(){
     var code=String(authCode[0]||'').replace(/\D/g,'');
     if(code.length!==6){authMsg[1]('認証アプリに出ている6桁の番号を入れてください');return;}
-    authBusy[1](true);authMsg[1]('');
+    authBusy[1](true);authMsg[1]('');markActive();/* 番号を入れた＝操作した（自動ログアウトの時計を戻す） */
     var mfa=supaClient.auth.mfa;
     if(authStage[0]==='enroll'){
       if(!enrollInfo[0]){authStartEnroll();return;}
@@ -13154,11 +13165,35 @@ function App(){
         if(Array.isArray(d.users)&&d.users.length){USERS=d.users;saveUsers();bumpUsers[1](function(v){return v+1;});}
         var u=findUserByEmail(em,USERS);
         if(!u){authFail('このメールアドレス（'+em+'）はユーザー管理に登録されていません。管理者に登録を頼んでください');try{supaClient.auth.signOut({scope:'local'});}catch(e){}authStage[1]('signin');return;}
+        /* 自動ログアウト: 前の操作から1時間を過ぎたログインが残っていた（スリープ明け・開き直し）→ 入れずにログアウト */
+        if(!autoLogoutExempt(u.name)&&lastActiveAge()>AUTO_LOGOUT_MS){
+          try{supaClient.auth.signOut({scope:'local'});}catch(e){}
+          authFail(AUTO_LOGOUT_TEXT);authStage[1]('signin');return;
+        }
+        markActive();
         userName[1](u.name);lsSet('lec_user_name',u.name);lsSet('lec_user_loc',userLoc[0]);lsSet('lec_user_role',roleOf(u.name));
         authBusy[1](false);authMsg[1]('');authCode[1]('');authStage[1]('ok');loggedIn[1](true);
       });
     }).catch(function(e){authFail(authErrText(e));});
   }
+  /* ログアウト（右上のボタン・自動ログアウト共通）。msg はログイン画面に出す文 */
+  function doLogout(msg){
+    lsDel('lec_user_name');lsDel('lec_user_loc');
+    try{if(channelRef.current)channelRef.current.untrack();}catch(e){}
+    /* v20.65: 2段階認証のときはこの端末のログインを消す（ほかの端末のログインはそのまま） */
+    if(AUTH_ON){try{supaClient.auth.signOut({scope:'local'});}catch(e){}authStage[1]('signin');authMsg[1](msg||'');}
+    loggedIn[1](false);userName[1]('');
+  }
+  /* v20.65: 自動ログアウト。操作のたびに時刻を記録し、30秒ごとに1時間を過ぎていないか見る */
+  ue(function(){
+    if(!AUTH_ON||!loggedIn[0]||autoLogoutExempt(userName[0]))return;
+    markActive();
+    var onAct=function(){if(lastActiveAge()>15000)markActive();};/* 書き込みは15秒に1回まで（ほかのタブの操作も含めて） */
+    var evs=['mousedown','mousemove','keydown','wheel','touchstart','scroll'];
+    evs.forEach(function(ev){window.addEventListener(ev,onAct,true);});
+    var tm=setInterval(function(){if(lastActiveAge()>AUTO_LOGOUT_MS)doLogout(AUTO_LOGOUT_TEXT);},AUTO_LOGOUT_TICK);
+    return function(){evs.forEach(function(ev){window.removeEventListener(ev,onAct,true);});clearInterval(tm);};
+  },[loggedIn[0],userName[0]]);
   function authCancel(){/* 登録・番号の画面から最初に戻る */
     try{supaClient.auth.signOut({scope:'local'});}catch(e){}
     enrollInfo[1](null);authCode[1]('');authMsg[1]('');authBusy[1](false);authStage[1]('signin');
@@ -13341,13 +13376,7 @@ function App(){
         TRAINING
           ?h('button',{className:'hdr-mini-btn',style:{background:'#fff',border:'1px solid #fff',borderRadius:4,color:'#7C3AED',fontSize:7,fontWeight:900,padding:'1px 5px',cursor:'pointer'},title:'練習を終了して通常モード（本番データ）に戻ります',onClick:exitTraining},'🎓 トレーニング終了')
           :h('button',{className:'hdr-mini-btn',style:{background:'rgba(255,255,255,.15)',border:'1px solid rgba(255,255,255,.2)',borderRadius:4,color:'#fff',fontSize:7,padding:'1px 5px',cursor:'pointer'},title:'操作の練習用モード。本番データには一切反映されません',onClick:enterTraining},'🎓 トレーニング'),
-        h('button',{className:'hdr-mini-btn',style:{background:'rgba(255,255,255,.15)',border:'1px solid rgba(255,255,255,.2)',borderRadius:4,color:'#fff',fontSize:7,padding:'1px 5px',cursor:'pointer'},onClick:function(){
-          lsDel('lec_user_name');lsDel('lec_user_loc');
-          if(channelRef.current)channelRef.current.untrack();
-          /* v20.65: 2段階認証のときはこの端末のログインを消す（ほかの端末のログインはそのまま） */
-          if(AUTH_ON){try{supaClient.auth.signOut({scope:'local'});}catch(e){}authStage[1]('signin');authMsg[1]('');}
-          loggedIn[1](false);userName[1]('');
-        }},AUTH_ON?'ログアウト':'切替')
+        h('button',{className:'hdr-mini-btn',style:{background:'rgba(255,255,255,.15)',border:'1px solid rgba(255,255,255,.2)',borderRadius:4,color:'#fff',fontSize:7,padding:'1px 5px',cursor:'pointer'},onClick:function(){doLogout('');}},AUTH_ON?'ログアウト':'切替')
       ),
       /* v18.51: 画面右上のバージョン表示。APP_VERSION は <title> から取り出しているので、
          バージョンを上げるときは <title> の1か所を直すだけでここも自動で追従する（v14.7 の固定表示に戻さないこと）。 */
