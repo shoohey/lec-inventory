@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.72（西濃の留置・特殊地区を見積で注意）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.73（代理店4社の見積書にも別案の色付け・青の太字）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -11211,6 +11211,24 @@ var AGENT_FIT_SCRIPT='<script>(function(){var MIN='+AGENT_FIT_MIN+';'
   +'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();});'
   +'})();<\/script>';
 /* ===== 代理店帳票の印刷用HTML ===== */
+/* v20.73: 代理店帳票の見積書の別案の色付け。比較元（quoteDiffBaseOf）の代理店帳票の明細・件名・合計と比べる。
+   比較元が代理店帳票の案件でなければ色付けしない（金額の基準が違うため）。 */
+function agentAltQuoteDiff(order,ad,q,hv){
+  var b=quoteDiffBaseOf(order);if(!b||!agentFmtOf(b))return null;
+  var bq=agentQuoteRows(b),bh=agentHeader(b,'quote');
+  var rd=altRowsDiff(q.rows||[],bq.rows||[]);
+  /* 主な違い: 明細の中身は今の見積書と同じ比べ方（代理店帳票で直した内容を重ねて）。送料・値引き・合計は★代理店帳票の金額で */
+  var fd=[];try{fd=altFactDiffs(agentOverlay(order,ad),agentOverlay(b)).filter(function(d){return !/^(送料|値引き|合計（税抜）)$/.test(d.k);});}catch(e){}
+  function money(rows){var m={ship:0,disc:0};(rows||[]).forEach(function(r){var v=parseInt(r&&r.amount)||0;if(r.rkey==='SHIP')m.ship+=v;else if(/^DISC/.test(r.rkey||''))m.disc+=-v;});return m;}
+  var m1=money(q.rows),m0=money(bq.rows),sb1=parseInt(q.subtotal)||0,sb0=parseInt(bq.subtotal)||0;
+  if(m0.ship!==m1.ship)fd.push({k:'送料',from:'¥'+fm(m0.ship),to:'¥'+fm(m1.ship)});
+  if(m0.disc!==m1.disc)fd.push({k:'値引き',from:m0.disc?'¥'+fm(m0.disc):'なし',to:m1.disc?'¥'+fm(m1.disc):'なし'});
+  if(sb0!==sb1)fd.push({k:'合計（税抜）',from:'¥'+fm(sb0),to:'¥'+fm(sb1)});
+  var s1=String(hv.subject==null?'':hv.subject),s0=String(bh.subject==null?'':bh.subject),sj=null;
+  if(s1!==s0){sj=altSegDiff(s1,s0);if(!sj.some(function(x){return x[1];}))sj=null;}
+  if(!rd.any&&!fd.length&&!sj)return null;
+  return {base:{no:bh.slip||b.no},rows:rd.rows,removed:rd.removed,facts:fd,subj:sj,subDiff:(parseInt(q.subtotal)||0)!==(parseInt(bq.subtotal)||0)};
+}
 function agentDocHTML(order,docType,ad,sheetIdx){
   var fmt=agentFmtOf(order)||'global',F=AGENT_FMTS[fmt];
   var _split=sheetIdx!=null&&agentSplitCount(order,docType,ad)>1;
@@ -11228,6 +11246,28 @@ function agentDocHTML(order,docType,ad,sheetIdx){
   var yen=function(n){return (n<0?'-':'')+'¥'+fm(Math.abs(n));};
   var num=function(n){return n===''||n==null?'':fm(n);};
   var neg=function(n,s){return (parseInt(n)<0)?'<span style="color:#e00">'+s+'</span>':s;};
+  /* v20.73（2026-12-15 ユーザー「別案の変更箇所の色付け＋見積書の主要部分を青の太字、代理店4社の見積も同じ仕様に」）:
+     見積書だけ（分けた紙は対象外）。比較元は今の見積書と同じ（quoteDiffBaseOf）で、比較元の★代理店帳票の明細と比べる。
+     青の太字は今の見積書と同じ箇所（件名のサイズ・台数／本体の商品名称のサイズ／本体の数量）。外すのは代理店帳票の見積書作成画面のチェック（agentDoc.q.noEmph）。 */
+  var agAltD=null,agQe=false,agOq=agentOverlay(order,ad);
+  if(docType==='quote'&&!_split){
+    try{agAltD=agentAltQuoteDiff(order,ad,q,hv);}catch(e){agAltD=null;}
+    if(agAltD)q=Object.assign({},q,{rows:agAltD.rows});
+    agQe=quoteEmphOn(agOq,'quote');
+  }
+  function agPcs(pc){return pc.map(function(x){var c=(x[1]?'df':'')+(x[2]?(x[1]?' qe':'qe'):'');var t=E(x[0]);return c?'<span class="'+c+'">'+t+'</span>':t;}).join('');}
+  function agName(r){
+    var rg=agQe?quoteNameEmphRanges(agOq,r):[],sg=qeNameSegs(r);
+    if(!rg.length&&!sg)return E(r.name);
+    return agPcs(qePieces(r.name,sg,rg));
+  }
+  function agSubj(){
+    var sj=agAltD&&agAltD.subj,t=sj?sj.map(function(x){return x[0];}).join(''):String(hv.subject==null?'':hv.subject);
+    var rg=agQe?quoteSubjEmphRanges(agOq,t):[];
+    if(!rg.length&&!sj)return E(t);
+    return agPcs(qePieces(t,sj,rg));
+  }
+  function agTot(v){return agAltD&&agAltD.subDiff?'<span class="df">'+v+'</span>':v;}
   var isQ=docType==='quote',isI=docType==='invoice',isD=docType==='delivery',isR=docType==='receipt';
   var title=agentDocTitle(fmt,docType);
   var spaced=title.split('').join(fmt==='plastic'?'　':'　');
@@ -11250,9 +11290,10 @@ function agentDocHTML(order,docType,ad,sheetIdx){
   /* 行を表示用に並べる（構成表記・扉色の内訳・備考は文字だけの行） */
   var disp=[];
   q.rows.forEach(function(r){
-    if(r.configNote)disp.push({text:r.configNote});
-    disp.push({r:r});
-    if(r.colorNote)disp.push({text:r.colorNote});
+    var dd=r._df||null;/* v20.73 */
+    if(r.configNote)disp.push({text:r.configNote,df:!!(dd&&(dd.cfg||dd.all))});
+    disp.push({r:r,df:!!(dd&&dd.all)});
+    if(r.colorNote)disp.push({text:r.colorNote,df:!!(dd&&(dd.color||dd.all))});
     if(!hasRemarkCol&&r.remark)disp.push({text:'　'+r.remark,small:fmt!=='plalocker'});/* v20.29: プラロッカーは1行目と同じ大きさ */
   });
   var dlvJa=String(hv.delivery||'').replace(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/,function(_,y,m,d){return y+'年'+(+m)+'月'+(+d)+'日';});
@@ -11269,25 +11310,25 @@ function agentDocHTML(order,docType,ad,sheetIdx){
     }
     var r=d.r,qn=r.qty;
     if(c==='code')return '<td class="sm">'+E(r.code||'')+'</td>';
-    if(c==='name')return '<td>'+E(r.name)+'</td>';
-    if(c==='qty')return '<td class="c">'+E(qn===''||qn==null?'':fm(qn))+'</td>';
+    if(c==='name')return '<td>'+agName(r)+'</td>';
+    if(c==='qty'){var qt=E(qn===''||qn==null?'':fm(qn));return '<td class="c'+altTdCls(r,'qty')+'">'+((agQe&&r.isBody&&qt)?'<span class="qe">'+qt+'</span>':qt)+'</td>';}
     if(c==='unit')return '<td class="c">'+E(r.unit||'')+'</td>';
-    if(c==='price')return '<td class="r">'+(r.price===''||r.price==null?'':neg(r.price,num(r.price)))+'</td>';
-    if(c==='amount')return '<td class="r">'+(isR&&fmt!=='nrh'&&fmt!=='plastic'?'':neg(r.amount,fmt==='global'?yen(r.amount):num(r.amount)))+'</td>';
+    if(c==='price')return '<td class="r'+altTdCls(r,'price')+'">'+(r.price===''||r.price==null?'':neg(r.price,num(r.price)))+'</td>';
+    if(c==='amount')return '<td class="r'+altTdCls(r,'amount')+'">'+(isR&&fmt!=='nrh'&&fmt!=='plastic'?'':neg(r.amount,fmt==='global'?yen(r.amount):num(r.amount)))+'</td>';
     if(c==='remark')return '<td class="sm">'+E(r.remark||'')+'</td>';
     return '<td></td>'+st;
   }
   var tbl='<table class="it"><colgroup>'+cols.map(function(c){return '<col style="width:'+CW[c]+'">';}).join('')+'</colgroup>';
   tbl+='<thead><tr>'+cols.map(function(c){return '<th>'+CL[c]+'</th>';}).join('')+'</tr></thead><tbody>';
-  disp.forEach(function(d){tbl+='<tr>'+cols.map(function(c){return cell(c,d);}).join('')+'</tr>';});
+  disp.forEach(function(d){tbl+='<tr'+(d.df?' class="dfr"':'')+'>'+cols.map(function(c){return cell(c,d);}).join('')+'</tr>';});
   var showTot=!isR||fmt==='nrh'||fmt==='plastic';
   if(showTot&&fmt!=='plastic'){
     var tl=[['小計',q.subtotal],['消費税（10%）',q.tax],['合計',q.total]];
     if(fmt==='nrh'){
-      tl.forEach(function(t,i){tbl+='<tr class="'+(i===0?'dbl':'')+'"><td class="c">'+t[0]+'</td><td></td><td></td><td class="r">'+(isR?'':yen(t[1]))+'</td><td></td></tr>';});
+      tl.forEach(function(t,i){tbl+='<tr class="'+(i===0?'dbl':'')+'"><td class="c">'+t[0]+'</td><td></td><td></td><td class="r">'+(isR?'':(i===1?yen(t[1]):agTot(yen(t[1]))))+'</td><td></td></tr>';});
     }else{
       var span=cols.length-1;
-      tl.forEach(function(t,i){tbl+='<tr><td colspan="'+span+'" class="r">'+t[0]+'</td><td class="r'+(i===2?' b':'')+'">'+yen(t[1])+'</td></tr>';});
+      tl.forEach(function(t,i){tbl+='<tr><td colspan="'+span+'" class="r">'+t[0]+'</td><td class="r'+(i===2?' b':'')+'">'+(i===1?yen(t[1]):agTot(yen(t[1])))+'</td></tr>';});
     }
   }
   tbl+='</tbody></table>';
@@ -11354,9 +11395,10 @@ function agentDocHTML(order,docType,ad,sheetIdx){
       +'<div class="lead">'+lead+'</div>';
     if(isI&&fmt==='global')body+='<div class="amt"><span>御請求金額</span><b>'+yen(q.total)+'</b></div>';
     else if(isD&&fmt==='global')body+='<div class="amt"><span>納品金額</span><b>'+yen(q.total)+'</b></div>';
-    else if(!(isR&&fmt==='global'))body+='<div class="subj">件名 ：'+E(hv.subject)+'</div>';
+    else if(!(isR&&fmt==='global'))body+='<div class="subj">件名 ：'+(isQ?agSubj():E(hv.subject))+'</div>';/* v20.73 */
     body+='</div>'+co+'</div>';
     body+=tbl;
+    if(agAltD)body+='<div style="margin-top:8px">'+altDiffNoteHtml(agAltD)+'</div>';/* v20.73 */
     body+='<div class="foot">';
     /* v20.47（2026-12-02 ユーザー「右下の押印欄を削除」）: 承認・上長・担当の欄は4社とも出さない。物品受領書の受領印（お客様が押す欄）は残す */
     var stampL=isR&&(fmt==='nrh'||fmt==='plalocker')?['受領印']:null;
@@ -11394,20 +11436,21 @@ function agentDocHTML(order,docType,ad,sheetIdx){
     body+='</div>';
     body+='<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:6px">';
     body+='<div><div class="sm" style="margin-bottom:6px">'+lead+'</div><table style="width:92mm;font-size:11px">'
-      +'<tr><td style="border:2px solid #aaa;width:62px;padding:2px 4px">合計金額</td><td style="border:2px solid #aaa;text-align:right;font-size:18px;font-weight:700;padding:0 8px">'+(isR?'':yen(q.total))+'</td></tr>'
+      +'<tr><td style="border:2px solid #aaa;width:62px;padding:2px 4px">合計金額</td><td style="border:2px solid #aaa;text-align:right;font-size:18px;font-weight:700;padding:0 8px">'+(isR?'':agTot(yen(q.total)))+'</td></tr>'
       +(isQ?'<tr><td style="border:2px solid #aaa;padding:2px 4px">支払条件</td><td style="border:2px solid #aaa;text-align:center">'+E(hv.payTerms)+'</td></tr><tr><td style="border:2px solid #aaa;padding:2px 4px">有効期限</td><td style="border:2px solid #aaa;text-align:center">'+E(hv.validity)+'</td></tr>'
         :'<tr><td style="border:2px solid #aaa;padding:2px 4px">'+dLbl+'</td><td style="border:2px solid #aaa;text-align:right;padding:0 8px">'+E(hv.date)+'</td></tr>')
       +'</table></div>';
     /* v20.38: 承認・担当の欄は削除（ユーザー指示）。物品受領書の受領印は残す */
     body+='</div>';
     body+=tbl;
-    var totBox='<table style="font-size:11px;border:2px solid #aaa">'+[['小　　計',num(q.subtotal)],['税率','10%'],['消費税',num(q.tax)],['合　　計','<b>'+num(q.total)+'</b>']].map(function(x){return '<tr><td style="border:1px solid #aaa;padding:0 8px;width:62px;text-align:center">'+x[0]+'</td><td style="border:1px solid #aaa;padding:0 6px;text-align:right;width:80px">'+x[1]+'</td></tr>';}).join('')+'</table>';
+    var totBox='<table style="font-size:11px;border:2px solid #aaa">'+[['小　　計',agTot(num(q.subtotal))],['税率','10%'],['消費税',num(q.tax)],['合　　計','<b>'+agTot(num(q.total))+'</b>']].map(function(x){return '<tr><td style="border:1px solid #aaa;padding:0 8px;width:62px;text-align:center">'+x[0]+'</td><td style="border:1px solid #aaa;padding:0 6px;text-align:right;width:80px">'+x[1]+'</td></tr>';}).join('')+'</table>';
     if(isI){
       body+='<div class="sm" style="margin-top:4px">※'+E(payLine.replace('下記銀行口座に',''))+'振込手数料はお客様負担にてお願いいたします。</div>';
       body+='<div style="display:flex;align-items:flex-start;gap:0">'+bankTbl()+totBox+'</div>';
       if(hv.notes)body+='<div class="nbox" style="margin-top:6px;min-height:0;width:100%">'+NL(hv.notes)+'</div>';
     }else{
       var rmk=isR?'お手数ですが内容をご確認頂き、受領サインをお記入の上FAXかメールでご返信下さいます様お願い申し上げます。':isD?'内容をご確認頂き、不備等ございましたら10日以内にご連絡ください。':'';
+      if(agAltD)body+='<div style="margin-top:8px">'+altDiffNoteHtml(agAltD)+'</div>';/* v20.73 */
       body+='<div style="display:flex;align-items:stretch;margin-top:8px;gap:0">'
         +'<div style="border:2px solid #aaa;border-right:none;flex:1;padding:3px 6px;font-size:10.5px;line-height:1.6">備考／　'+E(rmk)+(notesHTML?'<div>'+notesHTML+'</div>':'')+'</div>'+totBox
         +(isR?'<div style="margin-left:12px">'+stampBox(['受領印'])+'</div>':'')+'</div>';
@@ -11418,7 +11461,7 @@ function agentDocHTML(order,docType,ad,sheetIdx){
   if(isQ&&order.agentWithPO)body+=purchaseOrderHTML(order,q.total,{to:F.name,no:hv.slip||order.no,bd:true});
   var html='<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>'+E(title+' '+(hv.slip||order.no))+'</title>'
     +'<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">'
-    +'<style>'+css+'</style>'+AGENT_FIT_SCRIPT+'</head><body><div class="sheet" data-agentfmt="'+fmt+'" data-agentdoc="'+docType+'">'+body+'</div></body></html>';
+    +'<style>'+css+(agAltD?ALT_DF_CSS:'')+(agQe?QE_CSS:'')+'</style>'+AGENT_FIT_SCRIPT+'</head><body><div class="sheet" data-agentfmt="'+fmt+'" data-agentdoc="'+docType+'">'+body+'</div></body></html>';
   return {html:html,rows:q.rows,subtotal:q.subtotal,tax:q.tax,total:q.total,hv:hv,fmt:fmt};
 }
 /* 手修正の入力 → 保存形（空欄は入れない）。何も無ければ null */
@@ -14468,7 +14511,7 @@ function QuoteEditPanel(p){
                   qo.quoteDate?h('button',{className:'btn btn-xs btn-ol',title:'手で入れた見積日を消して、出力した日に戻します',onClick:function(){updQ({quoteDate:''});}},'×'):null))
             ),
             /* v20.64 ①: 件名・本体の商品名称・数量を青の太字（既定で付ける） */
-            AG?null:h('label',{'data-qemph':'1',style:{display:'flex',alignItems:'center',gap:5,fontSize:9,fontWeight:600,cursor:'pointer',marginBottom:4}},
+            h('label',{'data-qemph':'1',style:{display:'flex',alignItems:'center',gap:5,fontSize:9,fontWeight:600,cursor:'pointer',marginBottom:4}},
               h('input',{type:'checkbox',checked:!qo.noEmph,onChange:function(e){updQ({noEmph:!e.target.checked});}}),
               '件名の「サイズ・台数」・本体の商品名称の「サイズ」・本体の数量を',h('span',{style:QE_ST},'青の太字'),'にする'),
             /* v18.72 修正17⑱: 会社名の下に代表者名を入れる（必要に応じてなのでチェックボックスで切替） */
