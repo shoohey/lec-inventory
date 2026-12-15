@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<title>在庫管理システム 更新のお知らせ（v20.72〜73 混載便の留置・特殊地区の注意・代理店見積書の色付け）</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f7fa;--tx:#1a1a2e;--tx2:#4a5568;--ac:#1e3a5f;
+  --ok:#276749;--wn:#975a16;--er:#c53030;--bd:#e2e8f0;
+  --wnbg:#fffaf0;--erbg:#fff5f5;--okbg:#f0fff4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:'Noto Sans JP',system-ui,sans-serif;font-weight:400;
+  font-size:16px;line-height:1.9;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 72px}
+
+/* ===== ヘッダー ===== */
+header{background:var(--ac);color:#fff;padding:36px 0 30px;margin-bottom:34px}
+header .wrap{padding-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;opacity:.82;margin:0 0 10px}
+h1{font-size:28px;line-height:1.45;font-weight:900;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;opacity:.95}
+.badge{
+  font-family:Inter,'Noto Sans JP',sans-serif;font-weight:800;font-size:14px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 13px;letter-spacing:.02em;
+}
+
+/* ===== 導入 ===== */
+.lead{font-size:16px;margin:0 0 26px}
+.lead p{margin:0 0 12px}
+.note{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:14px 18px;font-size:14px;color:var(--tx2);margin:0 0 30px;line-height:1.85;
+}
+.note b{color:var(--tx)}
+
+/* ===== 目次 ===== */
+nav.toc{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:18px 22px;margin:0 0 40px;box-shadow:0 4px 16px rgba(0,0,0,.06);
+}
+nav.toc h2{font-size:12px;letter-spacing:.14em;color:var(--ac);font-weight:700;margin:0 0 10px}
+nav.toc ol{margin:0;padding-left:1.35em}
+nav.toc li{font-size:14px;line-height:1.95}
+nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{color:var(--ac);border-bottom-color:var(--bd)}
+nav.toc .tag{font-size:11px;font-weight:700;color:var(--er);margin-left:6px}
+
+/* ===== セクション ===== */
+h2.sec{
+  font-size:13px;letter-spacing:.14em;font-weight:700;color:var(--ac);
+  margin:44px 0 16px;padding-bottom:9px;border-bottom:2px solid var(--ac);
+}
+.item{
+  border:1px solid var(--bd);border-radius:8px;background:var(--bg);
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:22px 24px;margin:0 0 18px;scroll-margin-top:18px;
+}
+.item.key{border-left:5px solid var(--er)}
+h3{font-size:18px;line-height:1.55;font-weight:700;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h3 .n{
+  font-family:Inter,sans-serif;font-weight:800;font-size:20px;color:var(--ac);
+  min-width:1.4em;
+}
+.pill{
+  font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;
+  padding:2px 8px;line-height:1.7;white-space:nowrap;
+}
+.pill.imp{background:var(--erbg);color:var(--er);border:1px solid #f5c6c0}
+.pill.fix{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.pill.add{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.item p{margin:10px 0 0}
+.item ul{margin:10px 0 0;padding-left:1.3em}
+.item li{margin:4px 0}
+.item li::marker{color:var(--ac)}
+.sub{font-size:14px;color:var(--tx2)}
+
+/* 変更前後 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+.ba>div{border:1px solid var(--bd);border-radius:8px;padding:14px 16px;background:var(--bg2);font-size:14px;line-height:1.85}
+.ba .now{background:#f3f7fc;border-color:#c9d9ea}
+.ba h4{font-size:11px;letter-spacing:.1em;font-weight:700;margin:0 0 8px;color:var(--tx2)}
+.ba .now h4{color:var(--ac)}
+.ba .step{margin:0 0 6px}
+.ba .step:last-child{margin-bottom:0}
+.arw{color:var(--ac);font-weight:700}
+
+/* 操作手順 */
+.how{
+  background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--ac);
+  border-radius:0 8px 8px 0;padding:12px 16px;margin:14px 0 0;font-size:14px;line-height:1.85;
+}
+.how b{color:var(--ac);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+kbd{
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;
+  background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;
+}
+.warnbox{
+  background:var(--wnbg);border:1px solid #f0d9a8;border-radius:8px;
+  padding:12px 16px;margin:14px 0 0;font-size:14px;color:#6b3f0a;line-height:1.85;
+}
+.ex{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:12px 16px;margin:12px 0 0;font-size:14px;line-height:1.9;
+}
+.ex .lbl{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--tx2);display:block;margin-bottom:4px}
+.ex s{color:#94a3b8;text-decoration-thickness:1px}
+.ex strong{color:var(--ac)}
+
+/* ===== フッター ===== */
+.foot{
+  margin-top:48px;padding-top:24px;border-top:1px solid var(--bd);
+  font-size:14px;color:var(--tx2);line-height:1.9;
+}
+.foot a{color:var(--ac)}
+details.chat{
+  margin-top:28px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);
+}
+details.chat summary{
+  cursor:pointer;padding:12px 18px;font-size:13px;font-weight:700;color:var(--ac);list-style:none;
+}
+details.chat summary::-webkit-details-marker{display:none}
+details.chat summary::before{content:'▶ ';font-size:10px}
+details.chat[open] summary::before{content:'▼ '}
+details.chat .body{padding:0 18px 18px}
+details.chat textarea{
+  width:100%;height:230px;font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.85;
+  border:1px solid var(--bd);border-radius:6px;padding:12px;background:#fff;color:var(--tx);resize:vertical;
+}
+.copy{
+  margin-top:10px;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
+  background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer;
+}
+.copy:hover{background:#2a4f7a}
+
+@media (max-width:640px){
+  body{font-size:15px}
+  header{padding:28px 0 24px}
+  h1{font-size:22px}
+  h3{font-size:16px}
+  .item{padding:18px 16px}
+  .ba{grid-template-columns:1fr}
+  nav.toc{padding:16px 18px}
+}
+@media print{
+  header{background:#fff;color:var(--tx);border-bottom:2px solid var(--ac)}
+  .badge{border-color:var(--bd);background:var(--bg2);color:var(--ac)}
+  .item{box-shadow:none;break-inside:avoid}
+  nav.toc,details.chat{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">LEC 在庫管理・見積システム</p>
+    <h1>混載便が使えない恐れのある地域を見積でお知らせ<br>代理店4社の見積書にも別案の色付け・青の太字</h1>
+    <div class="meta">
+      <span class="badge">v20.73</span>
+      <span>2026年12月15日 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="lead">
+    <p>各位</p>
+    <p>在庫管理システムを更新しました（v20.72〜v20.73）。<b>西濃「留置・特殊地区一覧表」に載っている地域へ納品する見積では、混載便が使えない恐れがあることを画面に表示するようにしました。</b>あわせて、代理店4社の見積書にも、通常の見積書と同じく「別案で変えた所の色付け」と「主要部分の青の太字」が付くようになりました。</p>
+    <p>見積を作る方、送料・配送手配をする方はご確認ください。</p>
+  </div>
+
+  <p class="note">
+    画面右上のバージョン表示が <b>v20.73</b> になっていない場合は、ページを再読み込み（F5）してください。<br>
+    <b>開いたままの画面も、必ず一度再読み込みしてください。</b><br>
+    システムはこちら → <a href="./" style="color:var(--ac)">在庫管理システムを開く</a>
+  </p>
+
+  <nav class="toc">
+    <h2>もくじ</h2>
+    <ol>
+      <li><a href="#s1">混載便（西濃）の留置・特殊地区の注意</a><span class="tag">重要</span></li>
+      <li><a href="#s2">代理店4社の見積書にも別案の色付け・青の太字</a></li>
+    </ol>
+  </nav>
+
+  <h2 class="sec">見積・送料</h2>
+
+  <section class="item key" id="s1">
+    <h3><span class="n">1</span><span>混載便（西濃）の留置・特殊地区の注意<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>西濃の「留置・特殊地区一覧表」に載っている地域は、混載便で届けられない（営業所止め・受託停止・離島・週数回の配達など）ことがあります。<b>見積の段階で気付けるよう、住所がこの一覧に当たると注意を表示します。</b></p>
+    <ul>
+      <li>確認する住所は<b>出荷先・エンド納品先・お客様の住所</b>です。</li>
+      <li>「在庫確認・見積」画面の倉庫の一覧の上に、色付きの枠で地区と扱い（留置・受託停止など）を表示します。案件詳細の「送料試算」にも同じ枠が出ます。</li>
+      <li>留置・受託停止・離島・チャーター・週n回などの<b>重い地区</b>で、配送方法が混載便（または未選択）のときは、ポップアップでもお知らせします（同じ住所では1回だけです）。</li>
+    </ul>
+    <div class="ex"><span class="lbl">枠の色の見方</span>
+      <b style="color:#B91C1C">赤</b>：混載便が使えない恐れがある地域です。チャーター便・引取りなども含めて、見積の前に確認してください。<br>
+      <b style="color:#B45309">黄（太字）</b>：特殊地区に当たっています。<br>
+      <b style="color:#92400E">黄（細字）</b>：特殊地区がある市町村です。住所が一覧の地区に当たるかを確認してください。
+    </div>
+    <p class="warnbox">地区の判定は住所の文字で行っています。住所に地区名（大字など）が入っていないと、市町村だけで判定して黄色の「地区は要確認」になります。最終的には一覧表と住所を見比べて判断してください。なお、東京都下・豊田市などの<b>個人宅配の受託停止</b>は学校・施設宛てには当たらないため、注意の対象にしていません。</p>
+  </section>
+
+  <h2 class="sec">代理店帳票</h2>
+
+  <section class="item" id="s2">
+    <h3><span class="n">2</span><span>代理店4社の見積書にも別案の色付け・青の太字<span class="pill fix" style="margin-left:8px">改善</span></span></h3>
+    <p>プラロッカー・プラスチックロッカー・グローバル・日本ロッカー販売の4社の見積書も、LEC の見積書と同じ仕様になりました。</p>
+    <ul>
+      <li><b>別案の色付け</b>：直前の案（比較元）から変わった明細・数量・単価・金額・件名に色が付き、表の下に「主な違い」が出ます。比較するのは<b>比較元の代理店見積書</b>の明細と金額です（送料・値引き・合計も代理店見積書の金額で比べます）。</li>
+      <li><b>青の太字</b>：品名・数量・件名・合計など、見積書の主要部分を青の太字にします。代理店の見積書の編集欄にも「青の太字」のチェックがあり、外すと通常の黒字で出せます。</li>
+      <li>色付け・青の太字は<b>見積書だけ</b>です。請求書・納品書などには付きません。</li>
+    </ul>
+    <p class="sub">比較元が代理店帳票でない案件（LEC の帳票で作った案）と比べる場合は、色は付きません。</p>
+  </section>
+
+  <div class="foot">
+    <p>不明な点・動きがおかしい点があれば、<b>案件番号と、画面のどこで何をしたか</b>を添えてご連絡ください。</p>
+  </div>
+
+  <details class="chat">
+    <summary>チャットで送る用の短縮版（コピーできます）</summary>
+    <div class="body">
+      <textarea id="short" readonly>【在庫管理システム更新 v20.73】
+・★西濃「留置・特殊地区一覧表」の地域（混載便が使えない恐れあり）へ納品する見積では、見積画面と案件詳細の送料試算に注意の枠が出ます。重い地区（留置・受託停止・離島など）で混載便のときはポップアップでもお知らせ
+　（出荷先・エンド納品先・お客様住所で判定。黄色の「地区は要確認」は一覧表と住所を見比べてください）
+・代理店4社の見積書にも、別案で変えた所の色付けと主要部分の青の太字が付くようになりました（見積書のみ）
+詳しくはこちら：https://shoohey.github.io/lec-inventory/oshirase-20261215.html
+画面右上が v20.73 になっていなければ再読み込み（F5）してください。</textarea>
+      <button class="copy" id="cp" type="button">この内容をコピー</button>
+    </div>
+  </details>
+
+</div>
+
+<script>
+document.getElementById('cp').addEventListener('click',function(){
+  var t=document.getElementById('short'),b=this;
+  t.select();t.setSelectionRange(0,99999);
+  var done=function(){b.textContent='コピーしました';setTimeout(function(){b.textContent='この内容をコピー';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done();}catch(e){}});
+  }else{try{document.execCommand('copy');done();}catch(e){}}
+});
+</script>
+
+</body>
+</html>
+
