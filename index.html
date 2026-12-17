@@ -11125,19 +11125,22 @@ var AGENT_FMTS={
 };
 /* ===== v20.75（2026-12-17 作業メモ4 ②「代理店4社の見積番号を別で採番。同時に見積を出す際に、別会社なのに似たような番号にしたくない。LEC から代理店4社の見積番号は今まで通り」）=====
    ユーザー回答: 会社ごとに番号の形も変える・数字だけ（「代理店毎に変えるけどもう少し違う形にして番号だけに」）・請求書/納品書/物品受領書の伝票No.もそろえる。
-   ・プラロッカー　　　　：西暦下2桁＋4桁の連番（年ごと・1001 から）  例 261001
-   ・プラスチックロッカー：年月4桁＋3桁の連番（年ごと・501 から）      例 2612501
-   ・グローバル　　　　　：5桁の通し番号（30001 から・年で戻さない）    例 30001
-   ・日本ロッカー販売　　：西暦4桁＋4桁の連番（年ごと・7001 から）     例 20267001
+   追加の回答（同日）「もう少し会社ごとに特徴を。一目で分かる必要はなし。プラスチックロッカーは数字だけとか、会社間での関連性が無いように見えれば OK」
+   → 体系・桁数・区切りを会社ごとに全部変えた:
+   ・プラロッカー　　　　：日付8桁－その日の連番2桁（日ごと・01 から）  例 20261217-01
+   ・プラスチックロッカー：数字だけの7桁の通し番号（1048301 から）      例 1048301
+   ・グローバル　　　　　：西暦下2桁－4桁の連番（年ごと・0301 から）    例 26-0301
+   ・日本ロッカー販売　　：E＋年月4桁－4桁の連番（月ごと・0001 から）  例 E2612-0001
    ★番号は案件に持たせる（order.agentNo・agentNoFmt・agentNoKey＝連番の区切り・agentNoSeq）。新しく作る4社の案件（別案・コピー再発注も）で振る。
    ★v20.75 より前に作った4社の案件は振らない（顧客に出した番号＝QT 番号のまま）。案件修正で顧客を別の代理店に変えたときは振り直す。
    ★次の番号＝同じ会社・同じ区切りの案件の連番の最大＋1（最後の案件を削除するとその番号は次に使われる）。
    ★LEC の帳票・案件番号（QT-…）は変えない。代理店帳票の番号の手修正（agentDoc.h.*.slip）はそのまま優先。 */
+function agentNoYmd(d){return String(d.getFullYear())+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2);}
 var AGENT_NO_FMTS={
-  plalocker:{start:1001,key:function(d){return String(d.getFullYear());},make:function(d,n){return String(d.getFullYear()).slice(-2)+String(n).padStart(4,'0');}},
-  plastic:{start:501,key:function(d){return String(d.getFullYear());},make:function(d,n){return String(d.getFullYear()).slice(-2)+('0'+(d.getMonth()+1)).slice(-2)+String(n).padStart(3,'0');}},
-  global:{start:30001,key:function(){return 'all';},make:function(d,n){return String(n);}},
-  nrh:{start:7001,key:function(d){return String(d.getFullYear());},make:function(d,n){return String(d.getFullYear())+String(n).padStart(4,'0');}}
+  plalocker:{start:1,key:function(d){return agentNoYmd(d);},make:function(d,n){return agentNoYmd(d)+'-'+String(n).padStart(2,'0');}},
+  plastic:{start:1048301,key:function(){return 'all';},make:function(d,n){return String(n);}},
+  global:{start:301,key:function(d){return String(d.getFullYear());},make:function(d,n){return String(d.getFullYear()).slice(-2)+'-'+String(n).padStart(4,'0');}},
+  nrh:{start:1,key:function(d){return agentNoYmd(d).slice(0,6);},make:function(d,n){return 'E'+agentNoYmd(d).slice(2,6)+'-'+String(n).padStart(4,'0');}}
 };
 function agentSlipOf(order){return String((order&&agentFmtOf(order)&&order.agentNo&&order.agentNoFmt===agentFmtOf(order))?order.agentNo:(order&&order.no)||'');}
 function agentNoNext(fmt,d,list){
