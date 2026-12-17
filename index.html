@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.74（第一貨物の特殊地区・明細の備考の折り返しと改行）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.75（別案の検索・代理店の見積番号・プラロッカーα・台数の色付け）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -849,13 +849,16 @@ function cloudRememberTs(ts){_cloudMyTs.push(ts);if(_cloudMyTs.length>30)_cloudM
 function cloudMergeOrders(L,B,R,remoteNextON,notes){
   if(typeof remoteNextON==='number'&&remoteNextON>nextON)nextON=remoteNextON;
   var used={};(L||[]).concat(R||[]).forEach(function(o){if(o&&o.no)used[o.no]=1;});
-  return springMergeList(L,B,R,'no',function(l){
+  notes=notes||[];
+  var out=springMergeList(L,B,R,'no',function(l){
     var nl=cloudDeep(l),pre=String(l.no).split('-')[0]||'QT',no;
     do{no=pre+'-2026-'+String(nextON++).padStart(3,'0');}while(used[no]);
     used[no]=1;nl.no=no;
     notes.push('案件番号が他の人と重なったため '+l.no+' → '+no+' に変えました');
     return nl;
   });
+  try{agentNoDedupe(out,R).forEach(function(t){notes.push(t);});}catch(e){}/* v20.75 */
+  return out;
 }
 /* 他の人の保存を受け取る（通常の画面） */
 function cloudApplyRemote(row){
@@ -10981,7 +10984,7 @@ function generateQuoteHTML(order,docType,legIndex,scope){
     html+='<table class="qtbl"><thead><tr><th style="width:76px">商品コード</th><th>商品名称</th><th style="width:42px">数量</th><th style="width:36px">単位</th><th style="width:68px">単価</th><th style="width:78px">金額</th><th>備考</th></tr></thead><tbody>';
     rows.forEach(function(r){
       if(r.configNote){html+='<tr class="cfg-row cfg-pre'+(r._df&&(r._df.cfg||r._df.all)?' dfr':'')+'"><td></td><td colspan="6">'+r.configNote+'</td></tr>';}/* cfg-pre/cfg-post: ページを分けるとき本体行と離さない（v18.99） */
-      html+='<tr'+(r._df&&r._df.all?' class="dfr"':'')+'><td>'+r.code+'</td><td>'+qeNameHtml(order,r,qeOn)+'</td><td class="c'+altTdCls(r,'qty')+'">'+(r.qty===''?'':((qeOn&&r.isBody)?'<span class="qe">'+r.qty+'</span>':r.qty))+'</td><td class="c">'+(r.unit||'')+'</td><td class="r'+altTdCls(r,'price')+'">'+(r.price===''?'':fm(r.price))+'</td><td class="r'+altTdCls(r,'amount')+'"'+(r.amount<0?' style="color:#B91C1C"':'')+'>'+(r.amount===''?'':fm(r.amount))+'</td><td class="rmk"><div class="rmkw">'+remarkCellHtml(r.remark)+'</div></td></tr>';
+      html+='<tr'+(r._df&&r._df.all?' class="dfr"':'')+'><td>'+r.code+'</td><td>'+qeNameHtml(order,r,qeOn)+'</td><td class="c'+altTdCls(r,'qty')+'">'+(r.qty===''?'':((qeOn&&r.isBody)?'<span class="qe">'+r.qty+'</span>':r.qty))+'</td><td class="c'+altTdCls(r,'qty')+'">'+(r.unit||'')+'</td><td class="r'+altTdCls(r,'price')+'">'+(r.price===''?'':fm(r.price))+'</td><td class="r'+altTdCls(r,'amount')+'"'+(r.amount<0?' style="color:#B91C1C"':'')+'>'+(r.amount===''?'':fm(r.amount))+'</td><td class="rmk"><div class="rmkw">'+remarkCellHtml(r.remark)+'</div></td></tr>';
       /* v18.73 修正17の追加: 扉色が複数のときは本体行の下に色ごとの行を出す */
       if(r.colorNote){html+='<tr class="cfg-row cfg-post'+(r._df&&(r._df.color||r._df.all)?' dfr':'')+'"><td></td><td colspan="6">'+r.colorNote+'</td></tr>';}
     });
@@ -11106,7 +11109,9 @@ var AGENT_FMTS={
     tel:'03-6721-7491',fax:'03-6721-7492',reg:'T4010701036924',logo:true,
     bank:[['銀行名','三井住友銀行(0009)'],['支店名','千住支店（248）'],['口座番号','(普)7501344'],['口座名義','カ）プラロツカ－']],
     ren:[[/[MＭ][yｙ]プラECOロッカー/g,'ECOプラロッカー'],[/[MＭ][yｙ]プラロッカー/g,'プラロッカー'],[/ホタ/g,'ルミ'],
-      [/プラロッカー[ 　]?Sα/g,'プラロッカーα']]},/* v20.29（依頼書 2026-11-24）: Sα の商品名は「プラロッカーα常設…」 */
+      [/(プラロッカー[ 　]?)?(?<![SＳ])[SＳ]α/g,'プラロッカーα']]},/* v20.29（依頼書 2026-11-24）: Sα の商品名は「プラロッカーα常設…」
+      v20.75（2026-12-17 作業メモ4 ③「代理店プラロッカーでの Sα 表記をプラロッカーαにすべて統一（別案の相違点・構成表記など）」）:
+      「プラロッカー Sα」だけでなく★単独の「Sα」（構成表記の【Sα3段積み…】・主な違いのサイズなど）も「プラロッカーα」に。SSα（サイズ）は対象外 */
   plastic:{key:'plastic',cid:'D00881',short:'プラスチックロッカー',name:'プラスチックロッカー株式会社',postal:'116-0001',address:'東京都荒川区町屋1-9-7',
     tel:'03-5856-0603',fax:'03-5856-0604',reg:'T8011501020131',
     bank:[['銀行名','三井住友銀行（0009）'],['支店名','綾瀬支店（691）'],['口座番号','（普）7643514'],['口座名義','プラスチックロッカーカブシキガイシャ']],
@@ -11118,6 +11123,60 @@ var AGENT_FMTS={
     tel:'03-6804-3290',fax:'03-6804-3291',staff:'天野',reg:'T9010401149030',
     bank:[['','三井住友銀行　六本木支店'],['','普通　7732661'],['','日本ロッカー販売株式会社']],ren:[]}
 };
+/* ===== v20.75（2026-12-17 作業メモ4 ②「代理店4社の見積番号を別で採番。同時に見積を出す際に、別会社なのに似たような番号にしたくない。LEC から代理店4社の見積番号は今まで通り」）=====
+   ユーザー回答: 会社ごとに番号の形も変える・数字だけ（「代理店毎に変えるけどもう少し違う形にして番号だけに」）・請求書/納品書/物品受領書の伝票No.もそろえる。
+   ・プラロッカー　　　　：西暦下2桁＋4桁の連番（年ごと・1001 から）  例 261001
+   ・プラスチックロッカー：年月4桁＋3桁の連番（年ごと・501 から）      例 2612501
+   ・グローバル　　　　　：5桁の通し番号（30001 から・年で戻さない）    例 30001
+   ・日本ロッカー販売　　：西暦4桁＋4桁の連番（年ごと・7001 から）     例 20267001
+   ★番号は案件に持たせる（order.agentNo・agentNoFmt・agentNoKey＝連番の区切り・agentNoSeq）。新しく作る4社の案件（別案・コピー再発注も）で振る。
+   ★v20.75 より前に作った4社の案件は振らない（顧客に出した番号＝QT 番号のまま）。案件修正で顧客を別の代理店に変えたときは振り直す。
+   ★次の番号＝同じ会社・同じ区切りの案件の連番の最大＋1（最後の案件を削除するとその番号は次に使われる）。
+   ★LEC の帳票・案件番号（QT-…）は変えない。代理店帳票の番号の手修正（agentDoc.h.*.slip）はそのまま優先。 */
+var AGENT_NO_FMTS={
+  plalocker:{start:1001,key:function(d){return String(d.getFullYear());},make:function(d,n){return String(d.getFullYear()).slice(-2)+String(n).padStart(4,'0');}},
+  plastic:{start:501,key:function(d){return String(d.getFullYear());},make:function(d,n){return String(d.getFullYear()).slice(-2)+('0'+(d.getMonth()+1)).slice(-2)+String(n).padStart(3,'0');}},
+  global:{start:30001,key:function(){return 'all';},make:function(d,n){return String(n);}},
+  nrh:{start:7001,key:function(d){return String(d.getFullYear());},make:function(d,n){return String(d.getFullYear())+String(n).padStart(4,'0');}}
+};
+function agentSlipOf(order){return String((order&&agentFmtOf(order)&&order.agentNo&&order.agentNoFmt===agentFmtOf(order))?order.agentNo:(order&&order.no)||'');}
+function agentNoNext(fmt,d,list){
+  var F=AGENT_NO_FMTS[fmt];if(!F)return null;
+  var key=F.key(d),mx=F.start-1;
+  (list||ORDERS).forEach(function(o){if(o&&o.agentNo&&o.agentNoFmt===fmt&&o.agentNoKey===key){var n=parseInt(o.agentNoSeq)||0;if(n>mx)mx=n;}});
+  return {no:F.make(d,mx+1),key:key,seq:mx+1};
+}
+function agentNoClear(o){['agentNo','agentNoFmt','agentNoKey','agentNoSeq'].forEach(function(k){delete o[k];});}
+function agentNoAssign(order,d,list){
+  var fmt=agentFmtOf(order),x=agentNoNext(fmt,d||new Date(),list);if(!x)return;
+  order.agentNo=x.no;order.agentNoFmt=fmt;order.agentNoKey=x.key;order.agentNoSeq=x.seq;
+}
+/* 保存のたびに呼ぶ。prev＝上書き前の案件（新しく作る案件は null） */
+function agentNoEnsure(order,prev){
+  if(!order)return;
+  var fmt=agentFmtOf(order);
+  if(!fmt){agentNoClear(order);return;}
+  if(order.agentNo&&order.agentNoFmt===fmt)return;
+  if(prev&&!prev.agentNo&&agentFmtOf(prev)===fmt){agentNoClear(order);return;}/* v20.75 より前の案件は QT 番号のまま */
+  agentNoClear(order);
+  agentNoAssign(order,new Date(),ORDERS.filter(function(x){return x&&x.no!==order.no;}));
+}
+/* クラウドの突き合わせで同じ代理店番号が2件になったら（2人が同時に作った）、手元で作った方を振り直す */
+function agentNoDedupe(list,remote){
+  var rem={};(remote||[]).forEach(function(o){if(o&&o.no)rem[o.no]=1;});
+  var seen={},fix=[],notes=[];
+  (list||[]).slice().sort(function(a,b){return (rem[b.no]?1:0)-(rem[a.no]?1:0);}).forEach(function(o){
+    if(!o||!o.agentNo)return;
+    var k=o.agentNoFmt+'|'+o.agentNo;
+    if(seen[k])fix.push(o);else seen[k]=1;
+  });
+  fix.forEach(function(o){
+    var old=o.agentNo,x=agentNoNext(o.agentNoFmt,new Date(),list);if(!x)return;
+    o.agentNo=x.no;o.agentNoKey=x.key;o.agentNoSeq=x.seq;
+    notes.push('代理店の見積番号が他の人と重なったため '+o.no+' の番号を '+old+' → '+x.no+' に変えました');
+  });
+  return notes;
+}
 function agentFmtKeyOfCust(cid){
   if(!cid)return null;
   var hit=AGENT_FMT_KEYS.filter(function(k){return AGENT_FMTS[k].cid===cid;})[0];
@@ -11330,7 +11389,7 @@ function agentHeader(order,docType,ad,sheetIdx){
   var qAuto={
     toName:eu.name||'',toPostal:eu.postal||'',toAddress:eu.address||'',toPhone:eu.phone||'',toFax:'',
     subject:agentRen(fmt,quoteSubjectOf(oq)),
-    date:docDateOf(order,'quote'),slip:order.no||'',
+    date:docDateOf(order,'quote'),slip:agentSlipOf(order),
     payTerms:payTermsDisp((oq.paymentTerms)||'前払い（銀行振り込み）'),payDue:'',
     validity:validUntilOf(oq),dterm:deliveryTermOf(oq),delivery:'',
     notes:agentRen(fmt,Array.isArray(on)?on.join('\n'):String(on||'')),
@@ -11351,7 +11410,7 @@ function agentHeader(order,docType,ad,sheetIdx){
     auto={
       toName:qv.toName,toPostal:qv.toPostal,toAddress:qv.toAddress,toPhone:qv.toPhone,toFax:qv.toFax,
       subject:le.subject?agentRen(fmt,dv.subject):qv.subject,
-      date:dv.date,slip:order.no||'',
+      date:dv.date,slip:agentSlipOf(order),
       payTerms:le.payTerms?(dv.payTerms||''):qv.payTerms,
       payDue:le.payDue?(dv.payDue||''):'',
       validity:qv.validity,dterm:qv.dterm,
@@ -11420,6 +11479,8 @@ function agentAltQuoteDiff(order,ad,q,hv){
   var rd=altRowsDiff(q.rows||[],bq.rows||[]);
   /* 主な違い: 明細の中身は今の見積書と同じ比べ方（代理店帳票で直した内容を重ねて）。送料・値引き・合計は★代理店帳票の金額で */
   var fd=[];try{fd=altFactDiffs(agentOverlay(order,ad),agentOverlay(b)).filter(function(d){return !/^(送料|値引き|合計（税抜）)$/.test(d.k);});}catch(e){}
+  var fmt0=agentFmtOf(order)||'global';/* v20.75: 主な違いの文言も代理店の名前（プラロッカー: Sα→プラロッカーα など） */
+  fd=fd.map(function(d){return {k:d.k,from:agentRen(fmt0,d.from),to:agentRen(fmt0,d.to)};});
   function money(rows){var m={ship:0,disc:0};(rows||[]).forEach(function(r){var v=parseInt(r&&r.amount)||0;if(r.rkey==='SHIP')m.ship+=v;else if(/^DISC/.test(r.rkey||''))m.disc+=-v;});return m;}
   var m1=money(q.rows),m0=money(bq.rows),sb1=parseInt(q.subtotal)||0,sb0=parseInt(bq.subtotal)||0;
   if(m0.ship!==m1.ship)fd.push({k:'送料',from:'¥'+fm(m0.ship),to:'¥'+fm(m1.ship)});
@@ -11513,7 +11574,7 @@ function agentDocHTML(order,docType,ad,sheetIdx){
     if(c==='code')return '<td class="sm">'+E(r.code||'')+'</td>';
     if(c==='name')return '<td>'+agName(r)+'</td>';
     if(c==='qty'){var qt=E(qn===''||qn==null?'':fm(qn));return '<td class="c'+altTdCls(r,'qty')+'">'+((agQe&&r.isBody&&qt)?'<span class="qe">'+qt+'</span>':qt)+'</td>';}
-    if(c==='unit')return '<td class="c">'+E(r.unit||'')+'</td>';
+    if(c==='unit')return '<td class="c'+altTdCls(r,'qty')+'">'+E(r.unit||'')+'</td>';/* v20.75: 数量が違えば単位（台）も */
     if(c==='price')return '<td class="r'+altTdCls(r,'price')+'">'+(r.price===''||r.price==null?'':neg(r.price,num(r.price)))+'</td>';
     if(c==='amount')return '<td class="r'+altTdCls(r,'amount')+'">'+(isR&&fmt!=='nrh'&&fmt!=='plastic'?'':neg(r.amount,fmt==='global'?yen(r.amount):num(r.amount)))+'</td>';
     if(c==='remark')return '<td class="sm">'+E(r.remark||'').replace(/\n/g,'<br>')+'</td>';/* v20.74: Shift+Enter の改行 */
@@ -11965,6 +12026,7 @@ var ORDER_KEEP_ON_EDIT=['extraRows','rowRemarks','rowUnit','rowOrder','cfgNotes'
   'rentalOffset','rentalSel','withPO','agentWithPO','shipKeep','shipLabel','shipDocMode','shipEdit','shipEdits','charterPO',
   'showRepName','repName','rowCost',
   'quoteDate','noEmph',/* v20.64: 見積日の手修正・青の太字を外す */
+  'agentNo','agentNoFmt','agentNoKey','agentNoSeq',/* v20.75: 代理店の見積番号 */
   'altGrp','altName','altKeep','diffBase','diffOff','altSpec','altSep',/* v20.57: 見積の別案・見積書の色付け（v20.58 altSpec・v20.63 altSep） */
   'shipper','shipNo','shipTo','shippingNotes','docEdit',
   'beforeEdit',/* v19.88: 案件修正を始める前の控え（「↩ 修正前に戻す」用） */
@@ -12159,6 +12221,16 @@ function altSegDiff(s,t){
     if(!y){push(x,true);return;}
     var p=0;while(p<x.length&&p<y.length&&x.charAt(p)===y.charAt(p))p++;
     var q=0;while(q<x.length-p&&q<y.length-p&&x.charAt(x.length-1-q)===y.charAt(y.length-1-q))q++;
+    /* v20.75（2026-12-17 作業メモ4 ④「台数変更の場合1の位が変更されていない認識でマーカーから外れる。540台→600台でも台までマーカーされるように」）:
+       違う所が数字にかかるときは、数字のまとまり全体と続く単位（台・枚・段・列…）まで色を付ける（共通の桁・単位を外さない） */
+    var isD=function(c){return /[0-9０-９,，.．]/.test(c);};
+    var e=x.length-q;
+    if(/[0-9０-９]/.test(x.slice(p,e))||(p>0&&isD(x.charAt(p-1))&&isD(x.charAt(p)||''))||(e<x.length&&isD(x.charAt(e))&&e>p&&isD(x.charAt(e-1)))){
+      while(p>0&&isD(x.charAt(p-1)))p--;
+      while(e<x.length&&isD(x.charAt(e)))e++;
+      while(e<x.length&&/[台枚段列個組本箱名人口円％%]/.test(x.charAt(e)))e++;
+      q=x.length-e;
+    }
     push(x.slice(0,p),false);
     if(x.length-p-q>0)push(x.slice(p,x.length-q),true);
     push(x.slice(x.length-q),false);
@@ -15188,8 +15260,9 @@ function InvPage(p){
           var arn=altResetChangedUnits(order);/* v20.58: 別案で鍵などを変えた明細は単価マスタの金額に */
           if(arn)shipNoteR.current=(shipNoteR.current?shipNoteR.current+'・':'')+altResetMsg(arn);
         }
+        agentNoEnsure(order,prev);/* v20.75 */
         ORDERS[ix]=order;
-      }else ORDERS.push(order);
+      }else{agentNoEnsure(order,null);ORDERS.push(order);}
       /* v20.10: 案件修正で押さえ直したら、ネジの調整も押さえ直す */
       if(order.screwAdj&&(order.status==='仮押さえ'||order.status==='受注確定'))screwAdjReconcile(order);
       syncAgentDisc(order);/* v19.72 依頼⑥: 引き継いだ明細も入れたあとで金額を計算 */
@@ -15202,6 +15275,7 @@ function InvPage(p){
          releaseEditingHold() が直前の押さえを解放する。 */
     }else{
       altAssignNew(order);/* v20.57 */
+      agentNoEnsure(order,null);/* v20.75: 代理店4社の見積番号 */
       ORDERS.push(order);
       syncAgentDisc(order);/* v19.72 依頼⑥ */
     }
@@ -16461,8 +16535,9 @@ function InvPage(p){
            本体の単価が単価マスタの金額（例 8,250）から旧固定単価（8,300）へ変わっていた */
         applyPriceSnapshot(order);
         if(!order.priceVer&&prevQ&&prevQ.priceVer){order.priceVer=prevQ.priceVer;if(prevQ.basePrice2&&!order.basePrice2)order.basePrice2=prevQ.basePrice2;}
+        agentNoEnsure(order,prevQ);/* v20.75 */
         ORDERS[idx]=order;
-      }else ORDERS.push(order);
+      }else{agentNoEnsure(order,null);ORDERS.push(order);}
       /* v20.42（2026-12-01 QT-2026-422「見積書作成画面で送料を消したのに案件管理の帳票に送料が出る」）:
          押し直しでは件名・追加した行などを画面（existing＝見積書作成画面の内容）から引き継ぐのに、送料だけは
          保存済みの案件（prevQ）から取っていた。保存済みの案件が送料を消す前の内容だと、自動計算の送料（¥358）に戻っていた。
@@ -17696,7 +17771,7 @@ function QuotePreview(p){
           h('tbody',null,[].concat.apply([],rows.map(function(r){
             var els=[];
             if(r.configNote){els.push(h('tr',{key:'cfg-'+r.no},h('td',{style:cs},''),h('td',{colSpan:6,style:altCellSt(r,'cfg',Object.assign({},cs,{fontWeight:600}))},r.configNote)));}
-            els.push(h('tr',{key:r.no},h('td',{style:cs},r.code),h('td',{style:r._df&&r._df.all?altCellSt(r,'all',cs):cs},qeNameEl(o,r,qeOnP)),h('td',{style:altCellSt(r,'qty',Object.assign({},cs,{textAlign:'center'}))},(qeOnP&&r.isBody&&r.qty!=='')?h('span',{style:QE_ST},r.qty):r.qty),h('td',{style:Object.assign({},cs,{textAlign:'center'})},r.unit),h('td',{style:altCellSt(r,'price',Object.assign({},cs,{textAlign:'right'}))},r.price===''?'':fm(r.price)),h('td',{style:altCellSt(r,'amount',Object.assign({},cs,{textAlign:'right',color:r.amount<0?'#B91C1C':''}))},r.amount===''?'':fm(r.amount)),h('td',{style:Object.assign({},cs,{fontSize:8.5})},remarkCellEl(r.remark))));
+            els.push(h('tr',{key:r.no},h('td',{style:cs},r.code),h('td',{style:r._df&&r._df.all?altCellSt(r,'all',cs):cs},qeNameEl(o,r,qeOnP)),h('td',{style:altCellSt(r,'qty',Object.assign({},cs,{textAlign:'center'}))},(qeOnP&&r.isBody&&r.qty!=='')?h('span',{style:QE_ST},r.qty):r.qty),h('td',{style:altCellSt(r,'qty',Object.assign({},cs,{textAlign:'center'}))},r.unit),h('td',{style:altCellSt(r,'price',Object.assign({},cs,{textAlign:'right'}))},r.price===''?'':fm(r.price)),h('td',{style:altCellSt(r,'amount',Object.assign({},cs,{textAlign:'right',color:r.amount<0?'#B91C1C':''}))},r.amount===''?'':fm(r.amount)),h('td',{style:Object.assign({},cs,{fontSize:8.5})},remarkCellEl(r.remark))));
             /* v18.73 修正17の追加: 扉色が複数のときは本体行の下に色ごとの行を出す */
             if(r.colorNote){els.push(h('tr',{key:'col-'+r.no},h('td',{style:cs},''),h('td',{colSpan:6,style:altCellSt(r,'color',Object.assign({},cs,{fontWeight:600}))},r.colorNote)));}
             return els;
@@ -18856,6 +18931,7 @@ function OrdersPage(p){
        ほぼ全案件が同じ部材名を持つため絞り込みとして機能していなかった）。
        商品名も従来どおり対象外。検索できるのは 案件番号・顧客名・エンド納品先・件名・倉庫名・担当者。 */
     hay.push(orderStaffOf(o,c));
+    if(o.agentNo)hay.push(o.agentNo);/* v20.75: 代理店の見積番号でも探せる */
     if(hay.join(' ').toLowerCase().indexOf(q)>=0)return true;
     /* ===== v19.09 口頭依頼: 金額でも検索できるようにする =====
        ★数字だけを入力したときだけ金額を突き合わせる（毎回 buildQuoteRows を回さないため）。
@@ -18920,6 +18996,17 @@ function OrdersPage(p){
   /* 入金系の項目は納品完了タブでだけ選べる。他のタブで選ばれたままなら納品予定日として扱う */
   var periodOpts=PERIOD_KEYS.filter(function(k){return !k.done||baseTab[0]==='done';});
   var periodK=periodOpts.some(function(k){return k.v===periodKey[0];})?periodKey[0]:'delivery';
+  /* ===== v20.75（2026-12-17 作業メモ4 ①「見積番号で検索する際に、別案作成している関連する見積も出てくるように。例 QT-2026-496 の案件で 510 で検索しても 496 で紐づいている別案全部が出るように」）=====
+     検索の文字が別案のどれかの案件番号（代理店の見積番号も）に当たったら、同じグループ（altGrp）の案を全部出し、グループを開いた状態にする。
+     ★タブ（進行中／納品完了／失注）・ステータス・期間の絞り込みはそのまま（失注にした案は失注タブで出る）。 */
+  var kwAltGrps={};
+  (function(){
+    var q=String(kw[0]||'').trim().toLowerCase();if(!q)return;
+    ORDERS.forEach(function(o){
+      if(!o||!o.altGrp)return;
+      if((String(o.no||'')+' '+String(o.agentNo||'')).toLowerCase().indexOf(q)>=0)kwAltGrps[o.altGrp]=1;
+    });
+  })();
   var fl=ORDERS.filter(function(o){
     /* v18.67 修正14④: 納品完了は「納品完了」タブだけに出す（案件一覧＝進行中の案件）
        v18.94 修正26⑨: 失注も同じ扱いで「失注」タブだけに出す */
@@ -18938,7 +19025,7 @@ function OrdersPage(p){
     /* v19.21 修正31②: 期間の絞り込み・入金アラートのみ */
     if(!orderInPeriod(o,periodK,periodFrom[0],periodTo[0]))return false;
     if(alertOnly[0]&&baseTab[0]==='done'&&!payAlerts[o.no])return false;
-    return orderMatchesKw(o,kw[0]);
+    return orderMatchesKw(o,kw[0])||!!(o.altGrp&&kwAltGrps[o.altGrp]);
   }).sort(cmpOrders);
   /* ===== v18.68 修正15⑧: 「出荷指示 → 出荷完了 を複数回押さないと反映されない」不具合の修正 =====
      原因は案件詳細モーダルの state。「編集」や「予備パーツ」を実行すると再描画のために
@@ -18951,7 +19038,7 @@ function OrdersPage(p){
   function altCell(o,av){
     if(!o.altGrp)return null;
     var ms=altMembers(o);if(ms.length<2)return null;
-    var open=!!altOpen[0][o.altGrp];
+    var open=altOpen[0][o.altGrp]===undefined?!!kwAltGrps[o.altGrp]:!!altOpen[0][o.altGrp];/* v20.75 */
     return h('div',{'data-altcell':o.no,style:{marginTop:2,maxWidth:170}},
       h('div',{style:{fontSize:9,fontWeight:800,color:o.altSep?'#2C5282':'#7A5B00',lineHeight:1.35}},(av.child?'└ ':'')+(o.altSep?'📎 別見積 '+quoteSubjectOf(o):altLetter(o)+' '+altNameOf(o))),
       av.head?h('div',{style:{display:'flex',gap:2,marginTop:2,flexWrap:'wrap',alignItems:'center'}},
@@ -19544,7 +19631,7 @@ function OrdersPage(p){
           baseTab[0]==='done'?h('th',null,'請求書送付'):null,/* v19.93 */
           baseTab[0]==='done'?h('th',null,'総金額 ／ 入金'):null,
           h('th',null,'操作'))),
-        h('tbody',null,altGroupView(fl,altOpen[0]).map(function(av){/* v20.57: 別案は1行にまとめる */
+        h('tbody',null,altGroupView(fl,(function(){var m=Object.assign({},altOpen[0]);Object.keys(kwAltGrps).forEach(function(g){if(m[g]!==false)m[g]=true;});return m;})()).map(function(av){/* v20.57: 別案は1行にまとめる・v20.75: 番号で検索したグループは開く */
           var o=av.o;
           var c=CUSTS.find(function(x){return x.id===o.cid;});
           /* v18.52 修正７④: 台数はロッカー本体の明細だけを数える。
@@ -19557,6 +19644,7 @@ function OrdersPage(p){
             /* v18.38 修正箇所3②: 起票者（営業/事務）を案件番号の下に表示
                v18.48 修正６②: その下に担当者（顧客DBの「弊社営業担当」）も表示する */
             h('td',null,h('b',null,o.no),altCell(o,av),/* v20.57 */
+              o.agentNo&&agentFmtOf(o)?h('div',{'data-agentno':o.agentNo,style:{fontSize:9,color:'#2C5282',fontWeight:700},title:'代理店帳票の見積番号（'+AGENT_FMTS[agentFmtOf(o)].short+'）'},'代理店No. '+o.agentNo):null,/* v20.75 */
               o.kind?h('div',{style:{fontSize:9,fontWeight:800,color:o.kind==='sample'?'#9A3412':'#1D4ED8'}},ORDER_KIND_L[o.kind]||o.kind):null,/* v20.11 */
               o.createdBy?h('div',{style:{fontSize:8,color:'var(--g400)',fontWeight:400}},'起票: '+o.createdBy):null,
               (function(){var st=orderStaffOf(o,c);return st?h('div',{style:{fontSize:9,color:'var(--g600)',fontWeight:700},title:'担当者（顧客DBの弊社営業担当）'},'担当: '+st):null;})()
