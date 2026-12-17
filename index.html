@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.76（通常の在庫を春先へ移す・春先の発注数の3期分け）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.77（トレーニングモードでも通常の在庫から移す練習）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -1135,10 +1135,46 @@ function springLeafGet(stk,path){
   var o=stk;for(var i=0;i<path.length;i++){if(!o||typeof o!=='object')return 0;o=o[path[i]];}
   return typeof o==='number'?o:0;
 }
+/* v20.77（2026-12-17 ユーザー「トレーニングモードで『通常の在庫から移す』ボタンを押しても反応なし」）:
+   トレーニングモードでも練習できるようにした。通常の行は読むだけ（書かない）で、その写し（SPRING_MOVE_TRAIN_DOC）から減らし、
+   春先の在庫はこの画面の中だけで増やす（cloudSave はトレーニングでは何もしないので本番には届かない）。 */
+var SPRING_MOVE_TRAIN_DOC=null;
+function springMoveReadNormal(cb){
+  if(TRAINING&&SPRING_MOVE_TRAIN_DOC){cb(SPRING_MOVE_TRAIN_DOC,null);return;}
+  if(!supaClient||!CLOUD_READY){cb(null,'クラウドに接続していないため使えません');return;}
+  try{
+    supaClient.from(CLOUD_TABLE).select('doc,updated_at').eq('id',CLOUD_STATE_ID).maybeSingle().then(function(res){
+      var cur=res&&res.data&&res.data.doc;
+      if(res.error||!cur||!cur.stk){cb(null,'通常の在庫を読み込めませんでした');return;}
+      if(TRAINING){SPRING_MOVE_TRAIN_DOC=JSON.parse(JSON.stringify(cur));cb(SPRING_MOVE_TRAIN_DOC,null);return;}
+      cb(cur,null,res.data.updated_at);
+    },function(){cb(null,'通常の在庫を読み込めませんでした');});
+  }catch(e){cb(null,'通常の在庫を読み込めませんでした');}
+}
+function springMoveTraining(items,by,cb){
+  springMoveReadNormal(function(cur,err){
+    if(!cur){cb(false,err);return;}
+    var free={};springFreeLeaves(cur.stk,cur.held||{}).forEach(function(l){free[l.path.join('|')]=(free[l.path.join('|')]||0)+l.qty;});
+    var ng=items.filter(function(x){return (parseInt(x.qty)||0)>(free[x.path.join('|')]||0);});
+    if(ng.length){cb(false,'通常の空き在庫が足りません:\n'+ng.map(function(x){return '・'+(WH_MAP[x.path[1]]||{}).n+' '+springLeafLabel(x.path)+' 移す数 '+x.qty+'／空き '+(free[x.path.join('|')]||0);}).join('\n'));return;}
+    var ts=new Date().toLocaleString('ja-JP'),total=0;
+    items.forEach(function(x){
+      var q=parseInt(x.qty)||0;total+=q;
+      springLeafAdd(cur.stk,x.path,-q);
+      var r=springLeafAdd(STK,x.path,q);
+      EDIT_LOG.push(Object.assign({by:by,timestamp:ts,oldVal:r.oldV,newVal:r.newV,label:'通常の在庫から移動（'+SPRING_MOVE_TAG+'・トレーニング）',editor:'通常→春先の移動'},springLeafLog(x.path)));
+    });
+    if(OTHER_SIDE)OTHER_SIDE.stk=cur.stk;
+    if(!SPRING_CFG.moves)SPRING_CFG.moves={};
+    SPRING_CFG.moves[SPRING_FY]=(SPRING_CFG.moves[SPRING_FY]||[]).concat([{at:ts,by:by+'（トレーニング）',items:items.length,qty:total,detail:items.map(function(x){return [x.path.join('|'),parseInt(x.qty)||0];})}]);
+    saveAll();
+    cb(true,{items:items.length,qty:total,training:true});
+  });
+}
 function springMoveFromNormal(items,by,cb,attempt){
   attempt=attempt||0;
   if(!SPRING){cb(false,'春先の画面で実行してください');return;}
-  if(TRAINING){cb(false,'トレーニングモードでは実行できません');return;}
+  if(TRAINING){items=(items||[]).filter(function(x){return x&&x.path&&(parseInt(x.qty)||0)>0;});if(!items.length){cb(false,'移す数が入っていません');return;}springMoveTraining(items,by,cb);return;}
   if(!supaClient||!CLOUD_READY){cb(false,'クラウドに接続していないため実行できません');return;}
   items=(items||[]).filter(function(x){return x&&x.path&&(parseInt(x.qty)||0)>0;});
   if(!items.length){cb(false,'移す数が入っていません');return;}
@@ -1191,15 +1227,13 @@ function SpringMoveModal(p){
   var st=us({busy:true,err:'',leaves:[],spStk:null}),wh=us(''),q=us(''),qty=us({}),run=us(false),onlyNeed=us(false);
   function load(){
     st[1]({busy:true,err:'',leaves:[]});
-    if(!supaClient||!CLOUD_READY||TRAINING){st[1]({busy:false,err:TRAINING?'トレーニングモードでは使えません':'クラウドに接続していないため使えません',leaves:[]});return;}
-    supaClient.from(CLOUD_TABLE).select('doc').eq('id',CLOUD_STATE_ID).maybeSingle().then(function(res){
-      var cur=res&&res.data&&res.data.doc;
-      if(res.error||!cur||!cur.stk){st[1]({busy:false,err:'通常の在庫を読み込めませんでした',leaves:[]});return;}
+    springMoveReadNormal(function(cur,err){/* v20.77: トレーニングでも読む（書かない） */
+      if(!cur){st[1]({busy:false,err:err,leaves:[]});return;}
       var m={};springFreeLeaves(cur.stk,cur.held||{}).forEach(function(l){var k=l.path.join('|');if(!m[k])m[k]={path:l.path,qty:0};m[k].qty+=l.qty;});
       var ls=Object.keys(m).map(function(k){return m[k];});
       st[1]({busy:false,err:'',leaves:ls});
       if(!wh[0]){var ws={};ls.forEach(function(l){ws[l.path[1]]=1;});var first=WH_IDS.find(function(w){return ws[w]&&springCanEdit(springGroupOf(w));})||WH_IDS.find(function(w){return ws[w];})||'';wh[1](first);}
-    },function(){st[1]({busy:false,err:'通常の在庫を読み込めませんでした',leaves:[]});});
+    });
   }
   ue(function(){load();},[]);
   var whs={};st[0].leaves.forEach(function(l){whs[l.path[1]]=(whs[l.path[1]]||0)+1;});
@@ -1221,7 +1255,7 @@ function SpringMoveModal(p){
     run[1](true);
     springMoveFromNormal(items,p.userName||'',function(ok,r){
       run[1](false);
-      if(ok){p.toast&&p.toast('春先の在庫へ移しました（'+r.items+'品目 計'+fm(r.qty)+'個）');qty[1]({});p.bump&&p.bump();load();}
+      if(ok){p.toast&&p.toast((r.training?'🎓 トレーニング: この画面の中だけで移しました（保存はしません）':'春先の在庫へ移しました')+'（'+r.items+'品目 計'+fm(r.qty)+'個）');qty[1]({});p.bump&&p.bump();load();}
       else alert(r);
     });
   }
@@ -22201,7 +22235,7 @@ function SpringClosePanel(p){
       hist.length?h('button',{className:'btn btn-xs btn-ol',onClick:function(){open[1](!open[0]);}},'締めの履歴（'+hist.length+'）'):null
     ),
     h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:6,paddingTop:6,borderTop:'1px dashed #F9A8D4'}},/* v20.76 */
-      h('button',{className:'btn btn-xs','data-spmove-open':1,disabled:!!p.isReadOnly||TRAINING,style:{background:'#fff',color:SPRING_PINK,border:'1px solid '+SPRING_PINK,fontWeight:800},
+      h('button',{className:'btn btn-xs','data-spmove-open':1,disabled:!!p.isReadOnly,style:{background:'#fff',color:SPRING_PINK,border:'1px solid '+SPRING_PINK,fontWeight:800},
         title:'通常の空き在庫を、同じ倉庫の春先の在庫へ付け替えます（請求照合には影響しません）',onClick:function(){mv[1](true);}},'📥 通常の在庫から移す'),
       h('span',{style:{fontSize:10,color:'var(--g500)'}},'通常で持っている在庫を春先で使うときに。同じ倉庫の中で数を付け替えるだけで、請求照合の入庫・出庫には数えません。'),
       mvs.length?h('button',{className:'btn btn-xs btn-ol',onClick:function(){mvHist[1](!mvHist[0]);}},'移した履歴（'+mvs.length+'）'):null),
