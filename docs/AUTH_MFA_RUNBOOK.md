@@ -33,7 +33,7 @@ Supabase 管理画面（https://supabase.com/dashboard → プロジェクト us
    - 管理者のアカウントでログイン → 認証アプリを登録 → 案件・在庫が出る
    - ログインしていないブラウザ（シークレットウィンドウ）で v20.77 のときの方法では何も読めない:
      `curl "https://uslqaiymvxnrdgxynhuo.supabase.co/rest/v1/lec_state?select=id" -H "apikey: <anonキー>"` → `[]`
-4. 社内案内 `oshirase-20261210.html` の URL を配り、最初のパスワードを各自に伝える
+4. 社内案内 `oshirase-20261224.html` の URL を配り、最初のパスワードを各自に伝える
 
 ### うまくいかないとき（すぐ元に戻す）
 
