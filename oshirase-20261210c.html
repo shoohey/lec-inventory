@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<title>在庫管理システム 更新のお知らせ（v20.71 Sα の注文書・納品日の2日目・ダイヤル錠の自動割り振り）</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f7fa;--tx:#1a1a2e;--tx2:#4a5568;--ac:#1e3a5f;
+  --ok:#276749;--wn:#975a16;--er:#c53030;--bd:#e2e8f0;
+  --wnbg:#fffaf0;--erbg:#fff5f5;--okbg:#f0fff4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:'Noto Sans JP',system-ui,sans-serif;font-weight:400;
+  font-size:16px;line-height:1.9;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 72px}
+
+/* ===== ヘッダー ===== */
+header{background:var(--ac);color:#fff;padding:36px 0 30px;margin-bottom:34px}
+header .wrap{padding-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;opacity:.82;margin:0 0 10px}
+h1{font-size:28px;line-height:1.45;font-weight:900;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;opacity:.95}
+.badge{
+  font-family:Inter,'Noto Sans JP',sans-serif;font-weight:800;font-size:14px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 13px;letter-spacing:.02em;
+}
+
+/* ===== 導入 ===== */
+.lead{font-size:16px;margin:0 0 26px}
+.lead p{margin:0 0 12px}
+.note{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:14px 18px;font-size:14px;color:var(--tx2);margin:0 0 30px;line-height:1.85;
+}
+.note b{color:var(--tx)}
+
+/* ===== 目次 ===== */
+nav.toc{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:18px 22px;margin:0 0 40px;box-shadow:0 4px 16px rgba(0,0,0,.06);
+}
+nav.toc h2{font-size:12px;letter-spacing:.14em;color:var(--ac);font-weight:700;margin:0 0 10px}
+nav.toc ol{margin:0;padding-left:1.35em}
+nav.toc li{font-size:14px;line-height:1.95}
+nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{color:var(--ac);border-bottom-color:var(--bd)}
+nav.toc .tag{font-size:11px;font-weight:700;color:var(--er);margin-left:6px}
+
+/* ===== セクション ===== */
+h2.sec{
+  font-size:13px;letter-spacing:.14em;font-weight:700;color:var(--ac);
+  margin:44px 0 16px;padding-bottom:9px;border-bottom:2px solid var(--ac);
+}
+.item{
+  border:1px solid var(--bd);border-radius:8px;background:var(--bg);
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:22px 24px;margin:0 0 18px;scroll-margin-top:18px;
+}
+.item.key{border-left:5px solid var(--er)}
+h3{font-size:18px;line-height:1.55;font-weight:700;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h3 .n{
+  font-family:Inter,sans-serif;font-weight:800;font-size:20px;color:var(--ac);
+  min-width:1.4em;
+}
+.pill{
+  font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;
+  padding:2px 8px;line-height:1.7;white-space:nowrap;
+}
+.pill.imp{background:var(--erbg);color:var(--er);border:1px solid #f5c6c0}
+.pill.fix{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.pill.add{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.item p{margin:10px 0 0}
+.item ul{margin:10px 0 0;padding-left:1.3em}
+.item li{margin:4px 0}
+.item li::marker{color:var(--ac)}
+.sub{font-size:14px;color:var(--tx2)}
+
+/* 変更前後 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+.ba>div{border:1px solid var(--bd);border-radius:8px;padding:14px 16px;background:var(--bg2);font-size:14px;line-height:1.85}
+.ba .now{background:#f3f7fc;border-color:#c9d9ea}
+.ba h4{font-size:11px;letter-spacing:.1em;font-weight:700;margin:0 0 8px;color:var(--tx2)}
+.ba .now h4{color:var(--ac)}
+.ba .step{margin:0 0 6px}
+.ba .step:last-child{margin-bottom:0}
+.arw{color:var(--ac);font-weight:700}
+
+/* 操作手順 */
+.how{
+  background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--ac);
+  border-radius:0 8px 8px 0;padding:12px 16px;margin:14px 0 0;font-size:14px;line-height:1.85;
+}
+.how b{color:var(--ac);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+kbd{
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;
+  background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;
+}
+.warnbox{
+  background:var(--wnbg);border:1px solid #f0d9a8;border-radius:8px;
+  padding:12px 16px;margin:14px 0 0;font-size:14px;color:#6b3f0a;line-height:1.85;
+}
+.ex{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:12px 16px;margin:12px 0 0;font-size:14px;line-height:1.9;
+}
+.ex .lbl{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--tx2);display:block;margin-bottom:4px}
+.ex s{color:#94a3b8;text-decoration-thickness:1px}
+.ex strong{color:var(--ac)}
+
+/* ===== フッター ===== */
+.foot{
+  margin-top:48px;padding-top:24px;border-top:1px solid var(--bd);
+  font-size:14px;color:var(--tx2);line-height:1.9;
+}
+.foot a{color:var(--ac)}
+details.chat{
+  margin-top:28px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);
+}
+details.chat summary{
+  cursor:pointer;padding:12px 18px;font-size:13px;font-weight:700;color:var(--ac);list-style:none;
+}
+details.chat summary::-webkit-details-marker{display:none}
+details.chat summary::before{content:'▶ ';font-size:10px}
+details.chat[open] summary::before{content:'▼ '}
+details.chat .body{padding:0 18px 18px}
+details.chat textarea{
+  width:100%;height:230px;font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.85;
+  border:1px solid var(--bd);border-radius:6px;padding:12px;background:#fff;color:var(--tx);resize:vertical;
+}
+.copy{
+  margin-top:10px;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
+  background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer;
+}
+.copy:hover{background:#2a4f7a}
+
+@media (max-width:640px){
+  body{font-size:15px}
+  header{padding:28px 0 24px}
+  h1{font-size:22px}
+  h3{font-size:16px}
+  .item{padding:18px 16px}
+  .ba{grid-template-columns:1fr}
+  nav.toc{padding:16px 18px}
+}
+@media print{
+  header{background:#fff;color:var(--tx);border-bottom:2px solid var(--ac)}
+  .badge{border-color:var(--bd);background:var(--bg2);color:var(--ac)}
+  .item{box-shadow:none;break-inside:avoid}
+  nav.toc,details.chat{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">LEC 在庫管理・見積システム</p>
+    <h1>Sα の注文書をシステムで作れるようになりました<br>納品日の2日目・ダイヤル錠の自動割り振りなど</h1>
+    <div class="meta">
+      <span class="badge">v20.71</span>
+      <span>2026年12月10日 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="lead">
+    <p>各位</p>
+    <p>在庫管理システムを更新しました（v20.68〜v20.71）。<b>Sα（新台湾製）の注文書と採番表を、Excel ではなくシステムで作れるようになりました。</b>あわせて、案件一覧で納品日を2日間に分けて登録できるようにし、ダイヤル錠の H110／H111 を自動で割り振る選択肢を追加しました。</p>
+    <p>春先の案件・発注を扱う方、倉庫・事務の方はご確認ください。</p>
+  </div>
+
+  <p class="note">
+    画面右上のバージョン表示が <b>v20.71</b> になっていない場合は、ページを再読み込み（F5）してください。<br>
+    <b>開いたままの画面も、必ず一度再読み込みしてください。</b><br>
+    システムはこちら → <a href="./" style="color:var(--ac)">在庫管理システムを開く</a>
+  </p>
+
+  <nav class="toc">
+    <h2>もくじ</h2>
+    <ol>
+      <li><a href="#s1">Sα の注文書を作る</a><span class="tag">重要</span></li>
+      <li><a href="#s2">Sα 注文書の一覧（採番表の代わり）</a></li>
+      <li><a href="#s3">Sα 注文書から入庫予定に登録</a></li>
+      <li><a href="#s4">春先の「◆ Sα 必要部材」タブ</a></li>
+      <li><a href="#s5">納品日を2日間で登録・日ごとの箱数</a><span class="tag">重要</span></li>
+      <li><a href="#s6">春先の必要部材 Excel に納品予定日</a></li>
+      <li><a href="#s7">ダイヤル錠（自動で割り振り）</a><span class="tag">重要</span></li>
+      <li><a href="#s8">見込み案件の「受注」で案件番号を検索</a></li>
+    </ol>
+  </nav>
+
+  <h2 class="sec">Sα（新台湾製）</h2>
+
+  <section class="item key" id="s1">
+    <h3><span class="n">1</span><span>Sα の注文書を作る<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>「発注書」画面の発注先に <kbd>◆ Sα</kbd> が増えました。Excel「2027年Sα発注書」と同じ11品目（Top board〜Rail set）で注文書を作れます。</p>
+    <ul>
+      <li>仕入№は <b>R27-0001</b> から順に自動で付きます。出し直すときは <kbd>🔁 改訂版にする</kbd> で R27-0001-R1 になります。</li>
+      <li>単価（円）は前回の注文書の単価が最初から入ります。仕入合計・箱数・諸費用（その他の錠前・概算工事費・運搬費）・総仕入コストは自動で計算します。</li>
+      <li><kbd>🖨 PDF（印刷）</kbd> は Excel の印刷範囲と同じ形です（宛先なし・箱数の列は出しません）。<kbd>📥 Excel</kbd> は諸費用・総仕入コストまで出ます。</li>
+      <li>右側の黄色の欄は参考です（印刷しません）。「◆ Sα 必要部材」の確定＋仮注文未だ＋未確定の必要数、箱の入数に合わせた数、発注後に残る数が出ます。箱合わせの数のボタンを押すと、その数が数量に入ります。</li>
+    </ul>
+    <div class="how"><b>操作</b>「発注書」→ 発注先 <kbd>◆ Sα</kbd> → 物件名・納品希望日・数量を入れる → <kbd>💾 保存</kbd> → <kbd>🖨 PDF（印刷）</kbd> または <kbd>📥 Excel</kbd></div>
+    <p class="warnbox">システムでは R27-0001 から振り始めます。Excel で出した R27-0001-R1 もシステムで管理する場合は、仕入№を合わせて保存してから <kbd>🔁 改訂版にする</kbd> を押してください。</p>
+  </section>
+
+  <section class="item" id="s2">
+    <h3><span class="n">2</span><span>Sα 注文書の一覧（採番表の代わり）<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>「📋 発注書一覧」に <kbd>◆ Sα</kbd> タブが増えました。注文日・No.・お客様名・港・入港希望日・倉庫入庫日・コンテナ（FCL）／混載（LCL）・仕入合計・入庫状況が並びます。<b>PackingList・invoice・BL・AN は一覧のチェックボックスで付けられます</b>（すぐ保存されます）。</p>
+  </section>
+
+  <section class="item" id="s3">
+    <h3><span class="n">3</span><span>Sα 注文書から入庫予定に登録<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>保存した注文書の <kbd>📅 入庫予定に登録</kbd> で、入庫倉庫と入庫日を選んで入庫予定に入れられます。分けて入るときは、入る分だけ何回でも登録できます（登録済みの数が表示されます）。</p>
+    <ul>
+      <li>Rail set は 1組＝サイドレール（長）2本＋バックレール（短）1本 として登録します。</li>
+      <li>入庫の処理は、いつもどおり「入庫予定」の一覧で行ってください。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s4">
+    <h3><span class="n">4</span><span>春先の「◆ Sα 必要部材」タブ<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>🌸 春先の「案件管理」に <kbd>◆ Sα 必要部材</kbd> タブがあります。Excel「2027年発注数_新柏倉庫【NEW台湾Sα】」のグレー以外の10件を入れてあり、<b>確定なら何台・未確定まで含めると何台</b>か、部材ごとの必要数と新柏の在庫・不足が見られます。案件の追加・状態の変更・数の修正もここで行います。</p>
+  </section>
+
+  <h2 class="sec">案件・春先</h2>
+
+  <section class="item key" id="s5">
+    <h3><span class="n">5</span><span>納品日を2日間で登録・日ごとの箱数<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>混載便は1回に30〜35箱ほどしか送れないため、物量が多い案件は2日に分けて出せるようにしました。案件一覧の納品日の欄で <kbd>＋ 2日目を追加</kbd> を押すと、2日目の日付と、1日目・2日目それぞれの箱数を入れられます（2日目の日付は最初は翌日になります）。</p>
+    <div class="ex"><span class="lbl">表示の例</span>2027-03-10（35箱）・2日目 2027-03-11（20箱）</div>
+    <p class="sub">やめるときは <kbd>2日目をやめる</kbd>。案件修正をしても2日目と箱数は引き継がれます。</p>
+  </section>
+
+  <section class="item" id="s6">
+    <h3><span class="n">6</span><span>春先の必要部材 Excel に納品予定日<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>「部材在庫」→「🌸 春先の必要部材」の Excel の <b>「案件別の内訳」シートに「納品予定日」「納品予定日（2日目）」の列</b>を足しました。フィルターで納品予定日順に並べ替えられるので、ロッカー・鍵の入庫日を合わせる確認に使ってください。</p>
+  </section>
+
+  <section class="item key" id="s7">
+    <h3><span class="n">7</span><span>ダイヤル錠（自動で割り振り）<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>見積の鍵の選択に <b>「ダイヤル錠（自動で割り振り）」</b> を追加し、ダイヤル錠のときの最初の選択にしました。明細に追加した時点で H110 か H111 に決まり、なぜその鍵にしたかが表示されます。</p>
+    <ul>
+      <li><b>導入履歴のある学校</b>は、前回と同じ番号になります。</li>
+      <li><b>春先</b>は、在庫＋入荷予定（発注分）から使う予定の数を引いて、足りる方にします。両方足りるときは、毎年入るパーソナルの学校（H110 約1万台・H111 約8,700台）と合わせて少ない方にします。当面、新しい学校は H111 寄りになります。</li>
+      <li><b>春先以外</b>は、その倉庫で在庫の多い方にします。</li>
+      <li>どちらも足りないときは「発注が必要です」と表示します。</li>
+    </ul>
+    <p class="sub">H110／H111 を自分で選ぶこともこれまでどおりできます。</p>
+  </section>
+
+  <section class="item" id="s8">
+    <h3><span class="n">8</span><span>見込み案件の「受注」で案件番号を検索<span class="pill fix" style="margin-left:8px">改善</span></span></h3>
+    <ul>
+      <li>📋 見込み案件の <kbd>✅ 受注</kbd> で、登録済みの案件番号を入力して検索できるようになりました。</li>
+      <li>まだ案件登録していない場合は、そのまま「在庫確認・見積」画面に移ります。案件を登録すると、見込み案件と自動で紐づきます。</li>
+      <li>見込み案件の No は納品月の順に 1〜25 に振り直しました。新しく追加した案件は一番下に付きます。</li>
+    </ul>
+  </section>
+
+  <div class="foot">
+    <p>不明な点・動きがおかしい点があれば、<b>注文書の仕入№や案件番号と、画面のどこで何をしたか</b>を添えてご連絡ください。</p>
+  </div>
+
+  <details class="chat">
+    <summary>チャットで送る用の短縮版（コピーできます）</summary>
+    <div class="body">
+      <textarea id="short" readonly>【在庫管理システム更新 v20.71】
+・★Sα の注文書をシステムで作れます：「発注書」→ 発注先「◆ Sα」。仕入№ R27-0001 から自動・PDF／Excel 出力・参考に必要数と箱合わせ
+・「📋 発注書一覧」→「◆ Sα」が採番表の代わり（PL・invoice・BL・AN はチェックで管理）
+・注文書の「📅 入庫予定に登録」で入庫予定に入れられます（分納も可）
+・春先の「案件管理」→「◆ Sα 必要部材」で確定／未確定含めた台数・部材数が見られます
+・★案件一覧の納品日で「＋ 2日目を追加」→ 2日目の日付と日ごとの箱数を入れられます
+・春先の必要部材 Excel の「案件別の内訳」に納品予定日の列を追加
+・★鍵の選択に「ダイヤル錠（自動で割り振り）」：履歴校は前回と同じ、新規は在庫・発注数を見て H110／H111 を自動で決めます
+・見込み案件の「✅ 受注」で案件番号を検索、未登録なら見積画面へ移って自動で紐づけ
+詳しくはこちら：https://shoohey.github.io/lec-inventory/oshirase-20261210c.html
+画面右上が v20.71 になっていなければ再読み込み（F5）してください。</textarea>
+      <button class="copy" id="cp" type="button">この内容をコピー</button>
+    </div>
+  </details>
+
+</div>
+
+<script>
+document.getElementById('cp').addEventListener('click',function(){
+  var t=document.getElementById('short'),b=this;
+  t.select();t.setSelectionRange(0,99999);
+  var done=function(){b.textContent='コピーしました';setTimeout(function(){b.textContent='この内容をコピー';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done();}catch(e){}});
+  }else{try{document.execCommand('copy');done();}catch(e){}}
+});
+</script>
+
+</body>
+</html>
+
