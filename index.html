@@ -26441,7 +26441,7 @@ function SpringPartsPanel(p){
     showAlt[0]&&R&&alts.length?h('div',{style:box,'data-spnalt':1},/* v20.79 */
       h('div',{style:{fontSize:13,fontWeight:800,color:'var(--nv)'}},'🔗 別案の案件（'+alts.length+'組）',canEdit?null:h('span',{style:{fontSize:11,fontWeight:400,color:'var(--g500)',marginLeft:8}},'（見るだけ。変えられるのは 事務/岩上さん・管理者）')),
       h('div',{style:{fontSize:11,color:'var(--g500)',marginTop:4,lineHeight:1.7}},'最初は全部の案を算入しています。算入のチェックを外した案は、必要部材・3期分け・Excel のどれからも外れます（⚙ の「集計から外す案件」と同じ設定です）。失注の案は数えません。'),
-      h('div',{className:'scy',style:{maxHeight:320,overflow:'auto',marginTop:6}},
+      h('div',{style:{overflowX:'auto',marginTop:6}},
         h('table',{style:{borderCollapse:'collapse',width:'100%'}},
           h('thead',null,h('tr',null,['算入','案','案件番号','内容','倉庫','納品予定日','期','ステータス'].map(function(t){return h('th',{key:t,style:th},t);}))),
           h('tbody',null,alts.map(function(G){
