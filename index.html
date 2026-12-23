@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.80（ログインを2段階認証に：メール＋パスワード＋認証アプリ）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.82（ログインを2段階認証に：メール＋パスワード＋認証アプリ）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -166,12 +166,12 @@ function lsKey(k){return (SPRING&&SPRING_LS_KEYS.indexOf(k)>=0)?('lec_spring'+SP
 function springDefaultFY(){var d=new Date();return d.getMonth()>=6?d.getFullYear()+1:d.getFullYear();}
 /* ===== v19.44 春先の倉庫別の編集権限（ユーザー指示 2026-10-15。春先の画面だけ） =====
    ・尼高倉庫の案件・在庫 … 事務/片岡 が優先
-   ・それ以外の倉庫 … 事務/岩上・事務/高山 が優先（2人同時に編集できる）。尼高と他の倉庫が混ざった案件もこちら
+   ・それ以外の倉庫 … 事務/岩上・事務/高山 が優先（2人同時に編集できる）。尼高と他の倉庫が混ざった案件は片岡も（v20.81 'mix'）
    ・管理者/中辻 … すべて
    「優先」＝その人がログインしている間はその人（たち）が編集でき、いなければ従来どおり先勝ち（最初にログインした人）。
    名前はアカウント名（役割/氏名）の氏名部分に含まれるかで見る。 */
 var SPRING_RIGHTS={amago:['片岡'],main:['岩上','高山'],all:['中辻']};
-var SPRING_GROUP_L={amago:'尼高・関西',main:'尼高・関西以外'};/* v20.11 */
+var SPRING_GROUP_L={amago:'尼高・関西',main:'尼高・関西以外',mix:'尼高・関西と他の倉庫の混在'};/* v20.11・v20.81 mix */
 var SPRING_PRESENCE={names:[],primary:'',ready:false};/* App が同時利用の一覧から更新する */
 function springNameHas(name,list){
   var n=String(name||'').split('/').pop().replace(/[\s　]/g,'');
@@ -198,21 +198,39 @@ var SPRING_AMAGO_WHS=['amago','kansai'];
 function springGroupOfWhs(ws){ws=(ws||[]).filter(Boolean);return (ws.length&&ws.every(function(w){return SPRING_AMAGO_WHS.indexOf(w)>=0;}))?'amago':'main';}
 function springGroupOf(t){
   if(!t)return 'main';
-  if(typeof t==='string')return (t==='amago'||t==='main')?t:springGroupOfWhs([t]);
+  if(typeof t==='string')return (t==='amago'||t==='main'||t==='mix')?t:springGroupOfWhs([t]);
   if(Array.isArray(t))return springGroupOfWhs(t);
-  return springGroupOfWhs(springOrderWhs(t));
+  return springOrderGroupOfWhs(springOrderWhs(t));
+}
+/* ===== v20.81（2026-12-23 ユーザー「QT-2027-S001 のように倉庫を尼高＋本社としている場合、編集権限の優先を事務/片岡にも付与」） =====
+   案件の倉庫に 尼高・関西 と 他の倉庫 が両方あるもの＝'mix'。片岡さんと、「尼高・関西以外」を編集できる人（岩上さん・高山さん）の両方が編集できる。
+   ★案件の操作だけ。倉庫の配列で判定する操作（在庫の手修正・倉庫間移動など）は今までどおり混在＝'main'（片岡さんが本社の在庫を直接直せるようにはしない）。
+   案件管理の倉庫の切り替え: 混在は今までどおり「それ以外」に出し、片岡さんには「尼高・関西」にも出す（ほかの人の見え方は変えない）。 */
+function springOrderGroupOfWhs(ws){
+  ws=(ws||[]).filter(Boolean);
+  var a=ws.some(function(w){return SPRING_AMAGO_WHS.indexOf(w)>=0;}),b=ws.some(function(w){return SPRING_AMAGO_WHS.indexOf(w)<0;});
+  return a&&b?'mix':springGroupOfWhs(ws);
+}
+function springInTab(o,tab,me){
+  if(tab==='all')return true;
+  var g=springGroupOf(o);
+  if(g!=='mix')return g===tab;
+  return tab==='main'||springNameHas(me||curUserName(),SPRING_RIGHTS.amago);
 }
 function springPriorityOnline(g){return SPRING_PRESENCE.names.filter(function(n){return springNameHas(n,SPRING_RIGHTS[g]);});}
 function springCanEdit(g,me){
   if(!SPRING)return true;
   me=me||curUserName();
   if(springNameHas(me,SPRING_RIGHTS.all))return true;
+  if(g==='mix')return springNameHas(me,SPRING_RIGHTS.amago)||springCanEdit('main',me);/* v20.81 */
   if(!SPRING_PRESENCE.ready)return true;/* 同期サーバーに接続していない（ローカル動作）ときは制限しない */
   var pri=springPriorityOnline(g);
   if(pri.length)return springNameHas(me,SPRING_RIGHTS[g]);
   return SPRING_PRESENCE.primary===me;
 }
-function springWhoFor(g){var pri=springPriorityOnline(g);return pri.length?pri.join('・'):(SPRING_PRESENCE.primary||'');}
+function springWhoFor(g){
+  if(g==='mix'){var ns=springPriorityOnline('amago');springWhoFor('main').split('・').forEach(function(n){if(n&&ns.indexOf(n)<0)ns.push(n);});return ns.join('・');}/* v20.81 */
+  var pri=springPriorityOnline(g);return pri.length?pri.join('・'):(SPRING_PRESENCE.primary||'');}
 /* 編集できなければメッセージを出して true（呼び出し側は return する）。target＝案件／倉庫の配列／'amago'|'main' */
 function springDeny(target,toast){
   if(!SPRING)return false;
@@ -224,7 +242,7 @@ function springDeny(target,toast){
 }
 function springEditableLabel(me){
   var gs=['amago','main'].filter(function(g){return springCanEdit(g,me);});
-  return gs.length===2?'すべて':gs.length?SPRING_GROUP_L[gs[0]]:'閲覧のみ';
+  return gs.length===2?'すべて':gs.length?SPRING_GROUP_L[gs[0]]+(gs[0]==='amago'&&springCanEdit('mix',me)?'（混在の案件を含む）':''):'閲覧のみ';
 }
 function enterSpring(fy){
   fy=parseInt(fy,10)||springDefaultFY();
@@ -13235,9 +13253,9 @@ var HELP_QA=[
   {id:'spring-enter',cat:'spring',tab:'cust',ver:'v19.57',q:'春先モード（入学シーズンのパーソナル案件）に切り替えたい',kw:['春先','春','入学','シーズン','切り替え'],
     steps:['「顧客選択」の「🌸 春先（2027年度）」を押す','画面がピンクになっている間は春先の案件・在庫です（通常とは別管理）','通常に戻るときは「🌸 春先を出る」'],
     tip:'顧客・マスタ・貸与品データは通常と共通です。',rel:['spring-perm']},
-  {id:'spring-perm',cat:'spring',tab:'orders',ver:'v20.11',q:'春先モードで編集できない（🔒 閲覧のみになる）',kw:['春先','編集できない','閲覧のみ','権限','尼高','関西','ロック'],
+  {id:'spring-perm',cat:'spring',tab:'orders',ver:'v20.81',q:'春先モードで編集できない（🔒 閲覧のみになる）',kw:['春先','編集できない','閲覧のみ','権限','尼高','関西','ロック'],
     steps:['ヘッダーの「✏ 編集できる倉庫」で、自分が編集できる倉庫を確かめる（尼高・関西＝片岡さん優先、それ以外＝岩上さん・高山さん優先）','「案件管理」の「🌸 倉庫」の切り替えを、自分が編集できる倉庫（「🏭 尼高・関西」または「それ以外（混在を含む）」。✏ が付いている方）にする','そのあと操作する'],
-    warn:'尼高・関西の倉庫だけを使う案件・在庫は、片岡さんがログインしている間は片岡さんだけが編集できます（関西と他の倉庫が混ざった案件は「それ以外」）。倉庫の切り替えが「すべて」のままだと両方の権限が要るため、閲覧のみになることがあります。',rel:['trouble-readonly']},
+    warn:'尼高・関西の倉庫だけを使う案件・在庫は、片岡さんがログインしている間は片岡さんだけが編集できます。尼高・関西と他の倉庫が混ざった案件（例: 尼高＋本社）は、片岡さん・岩上さん・高山さんの全員が編集できます。倉庫の切り替えが「すべて」のままだと両方の権限が要るため、閲覧のみになることがあります。',rel:['trouble-readonly']},
   {id:'spring-work',cat:'spring',tab:'orders',ver:'v20.12',q:'春先で設置作業の作業員（当社・外注の人工）を割り振りたい／作業カレンダーで見たい',kw:['作業員','作業','割り振り','カレンダー','設置','人工','外注','シフト','予定','ダブルブッキング','作業登録','誰が','いつ'],
     steps:['春先の「案件管理」で、案件の行の「👷 作業登録」（案件詳細の「👷 作業登録」でも可）を押す','作業日と時間（1日／午前／午後／時刻指定）を選ぶ','当社の作業員（ユーザー管理のアカウントの人）を押して選ぶ','外注は「＋ 業者を追加」で人工の業者と人数を入れる。人工の発注書が出ていれば「発注書」の欄で選んでひも付ける（作業日が同じ発注書には ★ が付きます）','数日かかる設置は「＋ 別の日を追加」で日ごとに入れて「💾 保存」','一覧は失注タブの並びの右端「📅 作業カレンダー」で見る（全案件／本社／関西・月／週（人別）の切り替え・作業員や業者で絞り込み・🖨 印刷）'],
     tip:'カレンダーの予定には作業登録のメモ（📝）も出ます。本社／関西は案件タブと同じ担当拠点で分けます（倉庫ではありません）。予定を押すと作業登録の画面が開いて直せます。下に業者別の延べ人数と、発注書のひも付けの有無が出ます。同じ人が同じ時間帯に2件入っていると ⚠ が付きます（保存の前にも確認が出ます）。',
@@ -14240,7 +14258,7 @@ function App(){
       /* v19.43: 春先モード */
       SPRING?h('div',{style:{background:'#fff',color:SPRING_PINK,padding:'2px 10px',borderRadius:4,fontSize:11,fontWeight:900,marginLeft:8,letterSpacing:1},title:'春先の案件・部材在庫は通常とは別管理です'},'🌸 春先モード（'+SPRING_FY+'年度）'):null,
       SPRING?h('div',{style:{background:'rgba(255,255,255,.2)',color:'#fff',padding:'2px 8px',borderRadius:4,fontSize:10,fontWeight:800,marginLeft:4},
-        title:'春先の編集権限: 尼高＝片岡さん優先、尼高以外（混在を含む）＝岩上さん・高山さん優先（同時編集可）、中辻さんはすべて。優先の人がいなければ先にログインした人'},
+        title:'春先の編集権限: 尼高・関西＝片岡さん優先、それ以外＝岩上さん・高山さん優先（同時編集可）、尼高・関西と他の倉庫の混在案件＝片岡さん・岩上さん・高山さんの全員が優先、中辻さんはすべて。優先の人がいなければ先にログインした人'},
         '✏ 編集できる倉庫: '+springEditableLabel(userName[0])):null,
       /* v14 D32: 読み取り専用バナー */
       roleReadOnly?h('div',{style:{background:'#975a16',color:'#fff',padding:'2px 10px',borderRadius:4,fontSize:10,fontWeight:700,marginLeft:8}},'🔒 閲覧専用（営業ロール：見積確認のみ可）'):(isReadOnly[0]?h('div',{style:{background:'#DC2626',color:'#fff',padding:'2px 10px',borderRadius:4,fontSize:10,fontWeight:700,marginLeft:8}},'🔒 読み取り専用モード（編集中: '+(lockEditorName(onlineUsers[0])||'別のユーザー')+'）'):null),
@@ -16640,7 +16658,7 @@ function InvPage(p){
     /* v14 Codex P2対応: 読み取り専用モードでは禁止 */
     if(p.isReadOnly){p.toast('読み取り専用モード中は仮押さえできません');return;}
     var mo0=multiWH[0][selMulti[0]];
-    if(springDeny((mo0.whs&&mo0.whs.length)?mo0.whs:[mo0.whA,mo0.whB],p.toast))return;/* v19.44 */
+    if(springDeny(springOrderGroupOfWhs((mo0.whs&&mo0.whs.length)?mo0.whs:[mo0.whA,mo0.whB]),p.toast))return;/* v19.44 */
     releaseEditingHold();/* v18.67 修正14①: 2回目以降の上書きで在庫を二重に押さえない */
     var mo=multiWH[0][selMulti[0]];
     /* v18.68 修正15⑤: 組合せは2〜4倉庫。先頭が主倉庫（order.wh） */
@@ -16817,7 +16835,7 @@ function InvPage(p){
     /* v18.66 修正13①: 割当は [{wh,qty},…]。v18.68 修正15⑤: 倉庫数の上限は撤廃 */
     var whList=usedWhList();
     if(!whList.length)whList=usedWhList(true);/* 押さえる数量が0の案件（受発注色の扉のみ等）でも従来どおり登録できるようにする */
-    if(springDeny(whList,p.toast))return;/* v19.44 */
+    if(springDeny(springOrderGroupOfWhs(whList),p.toast))return;/* v19.44・v20.81 */
     if(!whList.length){p.toast('倉庫と数量を指定してください');return;}
     releaseEditingHold();/* v18.67 修正14①: 2回目以降の上書きで在庫を二重に押さえない */
     /* 割当数量が多い倉庫を主倉庫の既定にする（従来は割当された部材の「件数」で決めていた） */
@@ -19493,7 +19511,7 @@ function OrdersPage(p){
       /* v18.67 修正14②: 拠点タブは担当拠点で絞り込む（拠点未判定の案件は「全案件」でのみ表示） */
       if(baseTab[0]!=='all'&&baseOfOrder(o)!==baseTab[0])return false;
     }
-    if(SPRING&&whGrp[0]!=='all'&&springGroupOf(o)!==whGrp[0])return false;/* v19.44 */
+    if(SPRING&&!springInTab(o,whGrp[0]))return false;/* v19.44 */
     /* v18.46 修正４④: 空配列＝全て。複数選択時はいずれかに一致すれば表示 */
     if(filter[0].length&&filter[0].indexOf(o.status)<0)return false;
     /* v19.21 修正31②: 期間の絞り込み・入金アラートのみ */
@@ -20006,15 +20024,15 @@ function OrdersPage(p){
     /* v19.44 春先: 倉庫の切替と、いま誰が編集できるか */
     (SPRING&&baseTab[0]!=='cal'&&baseTab[0]!=='pros'&&baseTab[0]!=='sa')?h('div',{style:{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',margin:'0 0 6px',padding:'5px 10px',background:'#FDF2F8',border:'1px solid #F9A8D4',borderRadius:8,fontSize:11}},
       h('b',{style:{color:SPRING_PINK}},'🌸 倉庫'),
-      [['all','すべて'],['amago','🏭 尼高・関西'],['main','それ以外（混在を含む）']].map(function(t){
+      [['all','すべて'],['amago',springNameHas(curUserName(),SPRING_RIGHTS.amago)?'🏭 尼高・関西（混在を含む）':'🏭 尼高・関西'],['main','それ以外（混在を含む）']].map(function(t){
         var on=whGrp[0]===t[0];
-        var cnt=ORDERS.filter(function(o){return t[0]==='all'||springGroupOf(o)===t[0];}).filter(function(o){return o.status!=='納品完了'&&!isLostOrder(o);}).length;
+        var cnt=ORDERS.filter(function(o){return springInTab(o,t[0]);}).filter(function(o){return o.status!=='納品完了'&&!isLostOrder(o);}).length;
         var can=t[0]==='all'?(springCanEdit('amago')&&springCanEdit('main')):springCanEdit(t[0]);
         return h('button',{key:t[0],className:'btn btn-xs',onClick:function(){whGrp[1](t[0]);},
           style:{background:on?SPRING_PINK:'#fff',color:on?'#fff':SPRING_PINK,border:'1px solid '+SPRING_PINK,fontWeight:on?800:600},
           title:can?'編集できます':'閲覧のみ（編集中: '+(t[0]==='all'?'':springWhoFor(t[0]))+'）'},t[1]+'（'+fm(cnt)+'）'+(can?' ✏':' 🔒'));
       }),
-      h('span',{style:{color:'var(--g500)',fontSize:10}},'編集できる人: 尼高・関西＝'+(springWhoFor('amago')||'−')+' ／ それ以外＝'+(springWhoFor('main')||'−')+'（管理者/中辻はすべて）'),
+      h('span',{style:{color:'var(--g500)',fontSize:10}},'編集できる人: 尼高・関西＝'+(springWhoFor('amago')||'−')+' ／ それ以外＝'+(springWhoFor('main')||'−')+' ／ 混在の案件＝'+(springWhoFor('mix')||'−')+'（管理者/中辻はすべて）'),
       RO_&&!p.isReadOnly?h('span',{style:{color:'#C53030',fontWeight:700,fontSize:10}},'🔒 この倉庫は閲覧のみです'):null
     ):null,
     altCmp[0]?h(AltCompareModal,{no:altCmp[0],onClose:function(){altCmp[1](null);},toast:p.toast,userName:p.userName,bump:p.bump}):null,/* v20.57 */
