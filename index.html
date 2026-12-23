@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.77（トレーニングモードでも通常の在庫から移す練習）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.79（春先の必要部材: 別案の案件を一覧表示・数える案を選択）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -26315,25 +26315,56 @@ function SaEditModal(p){
       h('div',{style:{maxHeight:120,overflowY:'auto'}},x.hist.slice().reverse().map(function(r,i){return h('div',{key:i,style:{fontSize:11,padding:'2px 0',borderBottom:'1px solid var(--g100)'}},h('b',null,r.at+'　'+r.by),'　'+r.txt);}))):null
   );
 }
+/* ===== v20.79（2026-12-23 ユーザー「既定は別案は全部算入。春先の必要部材と予備の画面で別案の案件を全量表示し、どの案件を必要部材・3期分けに算入するか選べるように」） =====
+   ・別案のグループ（altGrp）ごとに、案件管理と同じ並び・案の記号で全部の案（別見積・失注も）を出す。
+   ・チェックを外した案は、条件の「集計から外す案件」（exclude[年度]）に入れる＝必要部材・3期分け・Excel のどれからも外れる。既定は全部算入。
+   ・ORDERS は通常モードだと春先の案件ではないので、altMembers / altLetter は使わず、読み込んだ春先の案件から作る。 */
+function spnAltGroups(orders){
+  var g={},ks=[];
+  (orders||[]).forEach(function(o){if(!o||!o.altGrp)return;if(!g[o.altGrp]){g[o.altGrp]=[];ks.push(o.altGrp);}g[o.altGrp].push(o);});
+  return ks.filter(function(k){return g[k].length>1;}).sort(altNoCmp).map(function(k){
+    var ms=g[k].slice().sort(function(a,b){
+      var fa=a.no===k?0:1,fb=b.no===k?0:1;if(fa!==fb)return fa-fb;
+      var da=a.date||'',db=b.date||'';if(da!==db)return da<db?-1:1;
+      return altNoCmp(a.no,b.no);});
+    var i=0;
+    return {g:k,ms:ms.map(function(o){
+      var nm='';try{nm=o.altSep?quoteSubjectOf(o):altNameOf(o);}catch(e){}
+      return {no:o.no,sep:!!o.altSep,lost:isLostOrder(o),status:o.status||'',letter:o.altSep?'別見積':altLetterAt(i++),name:nm};
+    })};
+  });
+}
+/* グループの注意。on(no)＝算入しているか。別見積は案の数に入れない */
+function spnAltState(G,on){
+  var live=G.ms.filter(function(m){return !m.sep&&!m.lost;}),cnt=live.filter(function(m){return on(m.no);});
+  var adv=live.filter(function(m){return STATUS_FLOW.indexOf(m.status)>=1&&!on(m.no);});
+  if(adv.length)return {k:'adv',t:'⚠ 進んでいる案（'+adv.map(function(m){return m.no+' '+m.status;}).join('・')+'）が算入されていません'};
+  if(live.length&&!cnt.length)return {k:'none',t:'⚠ どの案も算入されていません'};
+  if(cnt.length>1)return {k:'dup',t:cnt.length+'案を合算しています'};
+  return {k:'ok',t:''};
+}
 function SpringPartsPanel(p){
   var fy=spnFY();
   var D=us(null),busy=us(false),cfgV=us(0),draft=us(null),showCfg=us(false),onlyOrder=us(true),q=us('');
   var pros=us([]),withPros=us(false);/* v20.66: 見込み案件（未確定）を含めるか */
   var showP=us(false);/* v20.76: 3期分け */
+  var showAlt=us(true);/* v20.79: 別案の一覧 */
   var canEdit=spnCanEdit(p.userName);
   function load(){
     busy[1](true);
     spnCfgLoad(function(){
       cfgV[1](function(v){return v+1;});
       spnLoadData(fy,function(raw){
-        var its=(raw.orders||[]).filter(function(o){return !isSpecialOrder(o);}).map(spnOrderItems);
-        D[1]({orders:its,stk:spnStock(raw.stk,raw.held),stkSp:spnStock(raw.stkSp||{},{}),at:raw.at,local:raw.local,noStk:!raw.stk});
+        var src=(raw.orders||[]).filter(function(o){return !isSpecialOrder(o);}),its=src.map(spnOrderItems);
+        D[1]({orders:its,alts:spnAltGroups(src),stk:spnStock(raw.stk,raw.held),stkSp:spnStock(raw.stkSp||{},{}),at:raw.at,local:raw.local,noStk:!raw.stk});
         prosLoad(fy,function(l){pros[1](l||[]);busy[1](false);});
       });
     });
   }
   ue(function(){load();},[]);
   var cfg=draft[0]||SPN_CFG,excl=(cfg.exclude&&cfg.exclude[String(fy)])||[];
+  function toggleEx(no){edit(function(d){var a=(d.exclude[String(fy)]||[]).slice(),i=a.indexOf(no);if(i>=0)a.splice(i,1);else a.push(no);d.exclude[String(fy)]=a;});}/* v20.79: ⚙ の「集計から外す案件」と別案の一覧で共通 */
+  var alts=(D[0]&&D[0].alts)||[],altOn=function(no){return excl.indexOf(no)<0;};
   var R=null,err=null;
   var prosO=prosAsOrders(pros[0]);
   var DD=D[0]?(withPros[0]?Object.assign({},D[0],{orders:D[0].orders.concat(prosO)}):D[0]):null;
@@ -26392,7 +26423,8 @@ function SpringPartsPanel(p){
       h('button',{className:'btn btn-xs btn-ol',disabled:busy[0],onClick:load},busy[0]?'読み込み中…':'🔄 最新を読み込む'),
       h('button',{className:'btn btn-xs btn-nv','data-spnx':1,disabled:!R||busy[0],onClick:exportX},'📥 Excelを出力'),
       h('button',{className:'btn btn-xs '+(showCfg[0]?'btn-nv':'btn-ol'),onClick:function(){showCfg[1](!showCfg[0]);}},'⚙ 条件と変更履歴'),
-      h('button',{className:'btn btn-xs '+(showP[0]?'btn-nv':'btn-ol'),'data-spnp-open':1,onClick:function(){showP[1](!showP[0]);}},'📅 3期分け（入庫期限ごとの発注数）')/* v20.76 */
+      h('button',{className:'btn btn-xs '+(showP[0]?'btn-nv':'btn-ol'),'data-spnp-open':1,onClick:function(){showP[1](!showP[0]);}},'📅 3期分け（入庫期限ごとの発注数）'),/* v20.76 */
+      alts.length?h('button',{className:'btn btn-xs '+(showAlt[0]?'btn-nv':'btn-ol'),'data-spnalt-open':1,onClick:function(){showAlt[1](!showAlt[0]);}},'🔗 別案の案件（'+alts.length+'組）'):null/* v20.79 */
     ),
     h('div',{style:{fontSize:11,color:'var(--g500)',marginTop:4}},
       '春先の案件の部材を倉庫ごとに合計し、予備を足して、通常の在庫（空き在庫）と比べた発注数を出します。Excel は倉庫別の不足数・倉庫ごとの発注・在庫・案件別の内訳・条件と変更履歴のシートです。',
@@ -26405,6 +26437,36 @@ function SpringPartsPanel(p){
       '集計した案件 ',h('b',null,R.orders.length+'件'),'（春先の案件 '+(R.nAll-(withPros[0]?prosO.length:0))+'件のうち 失注 '+R.nLost+'件・除外 '+R.excl.length+'件を除く'+(withPros[0]?'＋見込み案件 '+prosO.length+'件':'')+'）',
       R.odd.length?h('div',{style:{color:'#975A16',fontSize:11}},'※ 関西→尼高、倉庫なし→本社 として数えた案件: '+R.odd.join('・')):null,
       D[0].orders.filter(function(o){return o.err;}).length?h('div',{style:{color:'#C53030',fontSize:11}},'⚠ 部材を出せなかった案件: '+D[0].orders.filter(function(o){return o.err;}).map(function(o){return o.no;}).join('・')):null
+    ):null,
+    showAlt[0]&&R&&alts.length?h('div',{style:box,'data-spnalt':1},/* v20.79 */
+      h('div',{style:{fontSize:13,fontWeight:800,color:'var(--nv)'}},'🔗 別案の案件（'+alts.length+'組）',canEdit?null:h('span',{style:{fontSize:11,fontWeight:400,color:'var(--g500)',marginLeft:8}},'（見るだけ。変えられるのは 事務/岩上さん・管理者）')),
+      h('div',{style:{fontSize:11,color:'var(--g500)',marginTop:4,lineHeight:1.7}},'最初は全部の案を算入しています。算入のチェックを外した案は、必要部材・3期分け・Excel のどれからも外れます（⚙ の「集計から外す案件」と同じ設定です）。失注の案は数えません。'),
+      h('div',{className:'scy',style:{maxHeight:320,overflow:'auto',marginTop:6}},
+        h('table',{style:{borderCollapse:'collapse',width:'100%'}},
+          h('thead',null,h('tr',null,['算入','案','案件番号','内容','倉庫','納品予定日','期','ステータス'].map(function(t){return h('th',{key:t,style:th},t);}))),
+          h('tbody',null,alts.map(function(G){
+            var stt=spnAltState(G,altOn),o0=D[0].orders.find(function(x){return x.no===G.ms[0].no;})||{};
+            return [h('tr',{key:G.g,'data-spnaltg':G.g,style:{background:'#EDF2F7'}},h('td',{colSpan:8,style:Object.assign({},td,{fontWeight:800})},
+              (o0.cust||'')+(o0.end?'（納品先: '+o0.end+'）':''),
+              stt.t?h('span',{'data-spnaltst':stt.k,style:{marginLeft:8,fontSize:10,color:stt.k==='dup'?'#975A16':'#C53030'}},stt.t):null))]
+              .concat(G.ms.map(function(m){
+                var o=D[0].orders.find(function(x){return x.no===m.no;})||{},on=altOn(m.no)&&!m.lost;
+                var pe=PR&&PR.list.find(function(e){return e.o.no===m.no;});
+                return h('tr',{key:m.no,'data-spnaltrow':m.no,style:{color:on?undefined:'var(--g400)'}},
+                  h('td',{style:Object.assign({},td,{textAlign:'center'})},m.lost?'−':h('input',{type:'checkbox','data-spnalton':m.no,checked:on,disabled:!canEdit||busy[0],onChange:function(){toggleEx(m.no);}})),
+                  h('td',{style:Object.assign({},td,{fontWeight:700,whiteSpace:'nowrap',color:!on?undefined:(m.sep?'#2C5282':'#7A5B00')})},m.letter),
+                  h('td',{style:Object.assign({},td,{whiteSpace:'nowrap'})},m.no),
+                  h('td',{style:td},m.name,Object.keys(o.items||{}).length?null:h('span',{style:{fontSize:10,color:'var(--g400)',marginLeft:6}},'（部材なし）')),
+                  h('td',{style:td},Object.keys(o.itemsWh||{}).filter(function(w){return Object.keys(o.itemsWh[w]).length;}).concat(Object.keys(o.items||{}).length?[]:[o.wh||'']).map(function(w){return (WH_MAP[w]||{}).n||'なし';}).join('・')),
+                  h('td',{style:td},o.dlv||''),
+                  h('td',{style:td},pe?['①','②','③'][pe.pr.p-1]:'−'),
+                  h('td',{style:td},m.status));
+              }));
+          })))),
+      canEdit&&dirty?h('div',{style:{marginTop:8,display:'flex',gap:6,alignItems:'center'}},
+        h('button',{className:'btn btn-xs btn-nv','data-spnaltsave':1,disabled:busy[0],onClick:save},'💾 条件を保存'),
+        h('button',{className:'btn btn-xs btn-ol',onClick:function(){draft[1](null);}},'元に戻す'),
+        h('span',{style:{fontSize:11,color:'#975A16'}},'保存するまで、表はこの画面の中だけで変わります')):null
     ):null,
     showCfg[0]?h('div',{style:box,'data-spncfg':1},
       h('div',{style:{fontSize:13,fontWeight:700,color:'var(--nv)'}},'⚙ 条件',canEdit?null:h('span',{style:{fontSize:11,fontWeight:400,color:'var(--g500)',marginLeft:8}},'（見るだけ。変えられるのは 事務/岩上さん・管理者）')),
@@ -26433,7 +26495,7 @@ function SpringPartsPanel(p){
         D[0].orders.filter(function(o){return o.status!=='失注';}).slice().sort(function(a,b){return a.no<b.no?-1:1;}).map(function(o){
           var on=excl.indexOf(o.no)>=0;
           return h('label',{key:o.no,style:{display:'block',fontSize:11,cursor:canEdit?'pointer':'default'}},
-            h('input',{type:'checkbox','data-spnex':o.no,checked:on,disabled:!canEdit,onChange:function(){edit(function(d){var a=(d.exclude[String(fy)]||[]).slice(),i=a.indexOf(o.no);if(i>=0)a.splice(i,1);else a.push(o.no);d.exclude[String(fy)]=a;});}}),
+            h('input',{type:'checkbox','data-spnex':o.no,checked:on,disabled:!canEdit,onChange:function(){toggleEx(o.no);}}),
             ' '+o.no+'　'+o.cust+(o.end?'（納品先: '+o.end+'）':'')+'　'+(o.status||''));
         })):null,
       canEdit?h('div',{style:{marginTop:8,display:'flex',gap:6}},
