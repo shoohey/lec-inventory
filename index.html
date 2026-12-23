@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.82（ログインを2段階認証に：メール＋パスワード＋認証アプリ）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.84（ログインを2段階認証に：メール＋パスワード＋認証アプリ）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -1546,6 +1546,7 @@ var LOCK_TYPES=[
   {v:'dialH111',l:'ダイヤル錠 H111(旧)',s:'ダイヤル錠（H111）',hidden:true},
   {v:'dialH112',l:'ダイヤル錠 H112(自由式)',s:'ダイヤル錠（H112）',hidden:true},
   {v:'dialDST',l:'ダイヤル錠 DST',s:'ダイヤル錠（DST）'},
+  {v:'dialReuse',l:'ダイヤル錠（リユース品）',s:'ダイヤル錠（リユース品）'},/* v20.83 */
   {v:'padlock',l:'南京錠',s:'南京錠'},
   {v:'totte',l:'トッテ',s:'トッテ'},
   /* v18.44 修正３⑥: 汎用「シリンダー錠」はプルダウンから削除（在庫キーが無い項目。既存案件の表示互換のため hidden で定義は残す）。
@@ -1567,6 +1568,14 @@ var LOCK_TYPES=[
   {v:'coinReturn',l:'コインリターン錠',s:'コインリターン錠'},
   {v:'none',l:'鍵なし',s:''}
 ];
+/* v20.83（2026-12-23 ユーザー）: ダイヤル錠（リユース品）。販売単価・原価とも0円で固定（LOCK_CODE_MAP に載せない＝本体の単価に0円を足す）。
+   在庫の行はあるが、数が未登録でも見積・仮押さえ・出荷を止めない（ORDER_ONLY_KEYS と同じ扱い）。発注はしないので「発注依頼」「未確保」の警告は出さない。 */
+var REUSE_LOCK_KEY='dialReuse';
+var REUSE_LOCK_NOTE='ダイヤル錠はリユース品の為、販売価格0円となっております。ご注意ください';
+function isReuseKey(k){return k===REUSE_LOCK_KEY;}
+function hasReuseLock(ls){return (ls||[]).some(function(l){return l&&!l.isPartOnly&&!l.isFreeInput&&isReuseKey(l.lock)&&!lineIsOpen(l);});}
+/* 赤字の注意。画面だけに出す（見積書の紙には出さない） */
+function reuseLockAlert(where,big){return h('div',{'data-reusealert':where,role:'alert',style:{fontSize:big?13:10,fontWeight:700,color:'#DC2626',background:'#FEF2F2',border:'1.5px solid #DC2626',borderRadius:4,padding:big?'8px 12px':'4px 6px',margin:big?'0 0 8px':'3px 0 0',lineHeight:1.6}},'⚠ '+REUSE_LOCK_NOTE);}
 var BASE_COLORS=[{v:'gy',l:'グレー'},{v:'bk',l:'ブラック'}];
 var SHELF_COLORS=[{v:'gy',l:'グレー'},{v:'bk',l:'ブラック'}];
 var SHELF_PRICE=2000;
@@ -3383,7 +3392,7 @@ var PART_LABELS={
   hanger_gy:'ハンガーパイプ(グレー)',totte_tw:'トッテ(台湾)',
   namePlateCoverSML_tw:'ネームプレートカバー SML(台湾)',namePlateCoverSS_tw:'ネームプレートカバー SS・3S(台湾)',
   masterKeyF:'Fマスターキー',masterKeyB:'Bマスターキー',masterKeyC:'Cマスターキー',masterKeyD:'Dマスターキー',masterKeyL:'Lマスターキー',
-  dialD003:'ダイヤル錠(D003)'
+  dialD003:'ダイヤル錠(D003)',dialReuse:'ダイヤル錠（リユース品）'/* v20.83 */
 };
 /* サブキー（サイズ・色）も含めた完全な日本語ラベル取得 */
 function partLabelJP(key,sub,color,isDoor){
@@ -4151,7 +4160,7 @@ doorPocket:108,carryBag:200,/* v18.82 修正21②の追加: 持ち帰り用袋�
   padlockGreen:250,padlockBlack:250,padlockRed:250,/* v19.13 入数訂正: 3桁ダイヤル南京錠250 */
   /* v18.97 修正27①: 追加部材の入数は★暫定で同種の部材に合わせた（実数が分かれば在庫項目マスタで変更可） */
   hanger_gy:16,totte_tw:100,namePlateCoverSML_tw:200,namePlateCoverSS_tw:200,
-  masterKeyF:100,masterKeyB:100,masterKeyC:100,masterKeyD:100,masterKeyL:100,dialD003:100,/* v19.13 入数訂正: D003は100（暫定50を訂正） */
+  masterKeyF:100,masterKeyB:100,masterKeyC:100,masterKeyD:100,masterKeyL:100,dialD003:100,dialReuse:50,/* v19.13 入数訂正: D003は100（暫定50を訂正） */
   /* v19.58: 追加10品の入数は★暫定で同種の部材に合わせた（実数が分かれば在庫項目マスタで変更可） */
   keyBandRV:100,keyBandSV:100,keyBandFV:100,doorNoSealSML:500,doorNoSealSS:500,namePlatePaperSS:500,hatome:50,masterKeyStd:100,changeMasterKey:100,
   cylinderExchangeKey:100,cylinderExchangeCase:100,cylinderSpareKey:100,kobanFuda:100/* v19.94: ★暫定 */
@@ -4312,7 +4321,7 @@ var BOX_WEIGHT={
   coinReturn:3.0,railSideSML:1.5,railBackSML:1.0,railSideSS:1.5,railBackSS:1.0,jointScrew:1.0,capScrew:0.5,doorPocket:1.0,carryBag:1.0,/* v18.82 修正21②の追加: 箱重量は暫定1.0kg（実測が分かれば在庫項目マスタで変更可） */
   railLong:1.5,railShort:1.0,/* v18.76 修正18① */
   /* v18.97 修正27①: 追加部材の箱重量は★暫定で同種の部材に合わせた */
-  hanger_gy:5.0,totte_tw:5.0,masterKeyF:1.0,masterKeyB:1.0,masterKeyC:1.0,masterKeyD:1.0,masterKeyL:1.0,dialD003:3.0,
+  hanger_gy:5.0,totte_tw:5.0,masterKeyF:1.0,masterKeyB:1.0,masterKeyC:1.0,masterKeyD:1.0,masterKeyL:1.0,dialD003:3.0,dialReuse:3.0,
   /* v19.58: 追加10品の箱重量は★暫定（ネーム厚紙・シールは0.3kg、それ以外は1.0kg） */
   keyBandRV:1.0,keyBandSV:1.0,keyBandFV:1.0,doorNoSealSML:0.3,doorNoSealSS:0.3,namePlatePaperSS:0.3,hatome:1.0,masterKeyStd:1.0,changeMasterKey:1.0,
   cylinderExchangeKey:1.0,cylinderExchangeCase:1.0,cylinderSpareKey:1.0,kobanFuda:0.3/* v19.94: ★暫定 */
@@ -4461,7 +4470,7 @@ var HELD={};
 /* v14: 鍵類は全製品ライン共通プール（A1）。物理在庫はラインを問わず合算 */
 var COMMON_STOCK_KEYS=['dialH110','dialH111','dialDST','dial','totte','padlock','cylinder','cylinderMaster','cylinderLongStd','cylinderLongF','cylinderLongB','cylinderShortStd','cylinderShortF','cylinderShortB','cylinderShortC','cylinderExchange','cylinderExchange2','cylinderExchangeSpare','coinReturn','dialH110new','dialH111new','dialH112','dialImon','searchKey','masterKey','dialOpnus','cylinderFMaster','cylinderBMaster','cylinderCMaster','cylinderDMaster','cylinderLMaster','dialKeyH110','dialKeyH111','dialKeyD003','dialKeyD018','dialKeyDST','padlockGreen','padlockBlack','padlockRed',
   /* v18.97 修正27①「共通」: マスターキー5種・ダイヤル錠(D003) */
-  'masterKeyF','masterKeyB','masterKeyC','masterKeyD','masterKeyL','dialD003',
+  'masterKeyF','masterKeyB','masterKeyC','masterKeyD','masterKeyL','dialD003','dialReuse',/* v20.83 */
   /* v19.58: マスターキー・チェンジマスターキー・キーバンド3種 */
   'masterKeyStd','changeMasterKey','keyBandRV','keyBandSV','keyBandFV',
   /* v19.94 */
@@ -4473,7 +4482,7 @@ function isCommonStockKey(key){return COMMON_STOCK_KEYS.indexOf(key)>=0;}
    v18.45 修正３⑥追: 顧客指示によりシリンダー錠全種・内筒交換錠（＋予備）・コインリターン錠へ拡大。
    在庫が足りている場合は通常どおり在庫数を表示して押さえ、不足時のみ受発注扱い（NGにしない）。 */
 var ORDER_ONLY_KEYS=['cylinderLongStd','cylinderLongF','cylinderLongB','cylinderShortStd','cylinderShortF','cylinderShortB','cylinderShortC','cylinderDMaster','cylinderLMaster','cylinderExchange','cylinderExchange2','cylinderExchangeSpare','coinReturn',
-  'cylinderExchangeKey','cylinderExchangeCase','cylinderSpareKey','kobanFuda'];/* v19.94 */
+  'cylinderExchangeKey','cylinderExchangeCase','cylinderSpareKey','kobanFuda',/* v19.94 */'dialReuse'/* v20.83 */];
 function isOrderOnlyKey(key){return ORDER_ONLY_KEYS.indexOf(key)>=0;}
 /* v18.66 修正13②: 受注発注品は在庫を持たず都度メーカーから仕入れるため、見積に「仕入れ送料」を
    乗せ忘れると赤字になる。パーツ単品追加でこれらを選んだ時点でポップアップ注意喚起を出す。
@@ -4590,7 +4599,7 @@ function availD(line,wh,color,size,doorKey){return gd(line,wh,color,size,doorKey
    入庫処理でSTKが増えると ready=true(緑=出荷可)に変わる。在庫は変更しない読み取り専用。
    同一部材の需要は集約してから空き在庫(avail/availD)と比較する。 */
 function orderReadiness(o){
-  var u=o&&o.unsecuredParts;
+  var u=((o&&o.unsecuredParts)||[]).filter(function(it){return it&&!isReuseKey(it.key);});/* v20.83: リユース品は発注しないので「未確保」に数えない（記録は出荷指示書の倉庫のために残す） */
   if(!u||!u.length)return {has:false,ready:true,shortCount:0,total:0};
   var need={};
   u.forEach(function(it){
@@ -5060,7 +5069,7 @@ function checkWH(line,wh,bom,color,size){
       var stockO=b.sub!==undefined?gs(line,wh,b.key,b.sub):gs(line,wh,b.key);
       var heldO=b.sub!==undefined?gh(line,wh,b.key,b.sub):gh(line,wh,b.key);
       var freeO=stockO-heldO;
-      items.push({label:b.label,need:b.qty,stock:stockO,held:heldO,free:freeO,ok:true,orderItem:freeO<b.qty,shortage:0});
+      items.push({label:b.label,need:b.qty,stock:stockO,held:heldO,free:freeO,ok:true,orderItem:freeO<b.qty,reuse:isReuseKey(b.key),shortage:0});
       return;
     }
     if(b.isDoor){
@@ -5546,7 +5555,7 @@ function mapStockItem(item,colLabel){
   if(/オプナス/.test(it)){return {key:'dialOpnus'};}
   if(/日乃本|日の本/.test(it)){return {key:'dialImon'};}
   /* v18.33 追A: 「(旧)」表記の行は旧キー(dialH110/dialH111)へ。無印はv18.21以降どおり新キー(dialH110new/dialH111new)へ */
-  if(/ダイヤル錠/.test(it)){var code=it+' '+c;if(/旧/.test(code)){if(/H110/.test(code))return {key:'dialH110'};if(/H111/.test(code))return {key:'dialH111'};}if(/H110/.test(code))return {key:'dialH110new'};if(/H111/.test(code))return {key:'dialH111new'};if(/H112/.test(code))return {key:'dialH112'};if(/DST|D003/.test(code))return {key:'dialDST'};return null;}
+  if(/ダイヤル錠/.test(it)){var code=it+' '+c;if(/リユース/.test(code))return {key:'dialReuse'};if(/旧/.test(code)){if(/H110/.test(code))return {key:'dialH110'};if(/H111/.test(code))return {key:'dialH111'};}if(/H110/.test(code))return {key:'dialH110new'};if(/H111/.test(code))return {key:'dialH111new'};if(/H112/.test(code))return {key:'dialH112'};if(/DST|D003/.test(code))return {key:'dialDST'};return null;}
   return null;/* それ以外(レール/特殊部材/黒側板等)は未対応 */
 }
 /* ========== v18.2 P5a: 出荷指示書5型 完全一致生成 ==========
@@ -7948,7 +7957,7 @@ function checkAllLinesWH(lines,wh){
         var stockO=gs('jp2',wh,a.key);
         var heldO=gh('jp2',wh,a.key);
         var freeO=stockO-heldO;
-        allItems.push({label:a.label,need:a.qty,stock:stockO,held:heldO,free:freeO,ok:true,orderItem:freeO<a.qty,shortage:0});
+        allItems.push({label:a.label,need:a.qty,stock:stockO,held:heldO,free:freeO,ok:true,orderItem:freeO<a.qty,reuse:isReuseKey(a.key),shortage:0});
         return;
       }
       /* gs(jp2,wh,key) は鍵類で全ライン合算プール値を返す */
@@ -8909,7 +8918,7 @@ function priceMappingReport(){
   });
   var lockNg=[];
   LOCK_TYPES.forEach(function(lt){
-    if(lt.hidden||lt.v==='none')return;/* 「鍵なし」は金額を持たないので対象外 */
+    if(lt.hidden||lt.v==='none'||isReuseKey(lt.v))return;/* v20.83: リユース品は0円が正しい *//* 「鍵なし」は金額を持たないので対象外 */
     var e=lockCodeOf(lt.v);
     if(!e||!sellOf(e[0],e[1]))lockNg.push(lt.l);
   });
@@ -9268,7 +9277,7 @@ function calcGrossProfit0(order){
     var pp=kk.split('|');var key=pp[0],sub=pp[1],color=pp[2];var qty=agg[kk];if(!(qty>0))return;
     var c=(key==='base'||key==='base_bk')?'base':(key==='shelf'||key==='shelf_bk')?'shelf':(isLockCostKey(key)?'lock':'body');
     var code=yagiCodeFor(key,sub,color);
-    var cost=code!=null?COST_MASTER[code]:null;
+    var cost=isReuseKey(key)?0:(code!=null?COST_MASTER[code]:null);/* v20.83 */
     if(cost==null){cat[c].missing+=1;return;}
     cat[c].cost+=qty*cost;
   });
@@ -16630,7 +16639,7 @@ function InvPage(p){
     var order={no:no,cid:cust.id,wh:wh,status:'仮押さえ',date:td2(),lines:clonedLines,shipping:shippingByMethod(clonedLines,wh,shipCust(),shipInfo?shipInfo.shipping:0,shipMethod[0],chTariff[0]),discount:discountSum(discountRows[0]),discounts:normDiscountRows(discountRows[0]),createdBy:p.userName||'',shipMethod:shipMethod[0],charterTariff:(shipMethod[0]==='charter'?chTariff[0]:'')||'',shipLabel:shipLabelSt[0]||'',shipKeep:shipKeepR.current||undefined,shipDest:shipDest[0]||'cust',subject:quoteSubject[0]||'',paymentTerms:pt,notes:quoteNotes[0]||'',salesPersonOverride:quoteSalesPerson[0]||'',endUser:(endUser[0]&&(endUser[0].name||endUser[0].address))?Object.assign({},endUser[0]):null,unsecuredParts:unsecuredParts};
     upsertOrder(order);/* v18.46 修正５⑤ */
     quoteOrder[1](order);showQuote[1](true);
-    p.toast(ovwTag()+'仮押さえ＆見積作成完了: '+no+(unsecuredParts.length?'（未確保'+unsecuredParts.length+'件）':''));
+    p.toast(ovwTag()+'仮押さえ＆見積作成完了: '+no+(orderReadiness({unsecuredParts:unsecuredParts}).total?'（未確保'+orderReadiness({unsecuredParts:unsecuredParts}).total+'件）':''));
     /* v14 D30: 他セッションへ通知 */
     broadcastOrderUpdate(p.userName||'',no+' 仮押さえ作成');
     /* whResults保持改善: 倉庫比較UIが消えないよう doCheck で再計算
@@ -16879,7 +16888,7 @@ function InvPage(p){
           var w=al.wh||main,q=parseInt(al.qty)||0;
           if(!q)return;
           var free=partFreeAt(ln,row.b,w,row.color);
-          if(free<q)shortMsg.push('・'+row.label+'（'+((WH_MAP[w]||{}).s||w)+'）不足:'+fm(q-free));
+          if(free<q&&!isReuseKey(row.b.key))shortMsg.push('・'+row.label+'（'+((WH_MAP[w]||{}).s||w)+'）不足:'+fm(q-free));
         });
       });
     });
@@ -16948,7 +16957,7 @@ function InvPage(p){
     if(second)order.wh2=second;
     upsertOrder(order);/* v18.46 修正５⑤ */
     quoteOrder[1](order);showQuote[1](true);showPartWh[1](false);
-    p.toast(ovwTag()+'仮押さえ＆見積作成完了（部材別倉庫: '+whList.map(function(w){return (WH_MAP[w]||{}).s||w;}).join(' + ')+'）: '+no+(unsecuredParts.length?'（未確保'+unsecuredParts.length+'件）':''));
+    p.toast(ovwTag()+'仮押さえ＆見積作成完了（部材別倉庫: '+whList.map(function(w){return (WH_MAP[w]||{}).s||w;}).join(' + ')+'）: '+no+(orderReadiness({unsecuredParts:unsecuredParts}).total?'（未確保'+orderReadiness({unsecuredParts:unsecuredParts}).total+'件）':''));
     broadcastOrderUpdate(p.userName||'',no+' 仮押さえ作成（部材別倉庫）');
     doCheck(lines[0]);
     p.bump();saveAll();
@@ -17100,7 +17109,7 @@ function InvPage(p){
     if(kind)order.kind=kind;
     upsertOrder(order);/* v18.46 修正５⑤ */
     quoteOrder[1](order);
-    p.toast(ovwTag()+'仮押さえのみ登録: '+no+'（見積書は未作成）'+(unsecuredParts.length?'（未確保'+unsecuredParts.length+'件）':''));
+    p.toast(ovwTag()+'仮押さえのみ登録: '+no+'（見積書は未作成）'+(orderReadiness({unsecuredParts:unsecuredParts}).total?'（未確保'+orderReadiness({unsecuredParts:unsecuredParts}).total+'件）':''));
     /* whResults保持（v18.55 修正９④: 押さえた倉庫の選択を維持する） */
     doCheck(lines[0],wh);
     p.bump();saveAll();
@@ -17396,6 +17405,7 @@ function InvPage(p){
               /* v18.68 修正15③: ポップアップを閉じたあとも見えるよう、選択中が受注発注品の間はバナーを出す */
               lk[0]===DIAL_AUTO?(function(){var dp=null;try{dp=dialAutoPick(dialAutoCtx(selLineId[0]));}catch(e){}
                 return dp?h('div',{'data-dialauto':1,style:{fontSize:8,fontWeight:700,color:'#1e3a5f',background:'#EFF6FF',border:'1px solid #BFDBFE',borderRadius:3,padding:'3px 5px',marginTop:3,lineHeight:1.5}},'🔀 '+dp.why):null;})():null,
+              isReuseKey(lk[0])?reuseLockAlert('select'):null,/* v20.83 */
               orderSupplierOf(lk[0])?h('div',{style:{fontSize:8,fontWeight:700,color:'#92400E',background:'#FEF3C7',border:'1px solid #FCD34D',borderRadius:3,padding:'3px 5px',marginTop:3,lineHeight:1.5}},
                 '⚠ 受注発注品（仕入先: '+orderSupplierOf(lk[0])+'）　'+ORDER_FREIGHT_NOTE):null,
               /* v18.68 修正15①: カム長は在庫限り（今後発注しない） */
@@ -17814,16 +17824,17 @@ function InvPage(p){
                        在庫数（無ければ0）＋受発注バッジを併記する。色未定は在庫行が無いのでバッジのみ。 */
                     h('td',{style:{textAlign:'right'}},it.orderItem
                       ?(it.und?h('span',{className:'bg bg-p'},'色未定')
-                             :h('span',null,fm(it.stock),h('span',{className:'bg bg-p',style:{marginLeft:4}},'受発注')))
+                             :h('span',null,fm(it.stock),h('span',{className:'bg bg-p',style:{marginLeft:4}},it.reuse?'リユース品':'受発注')))
                       :fm(it.stock)),
                     h('td',{style:{textAlign:'right',color:'#D97706'}},it.held>0?fm(it.held):'-'),
                     h('td',{style:{textAlign:'right',fontWeight:700,color:it.orderItem?(it.free>0?'#065F46':'#975a16'):(it.ok?'#065F46':'#DC2626')}},(it.orderItem&&it.und)?'-':fm(it.free)),
-                    h('td',{style:{textAlign:'center'}},it.orderItem?h('span',{className:'bg bg-p'},it.und?'要色確定':'発注依頼'):h('span',{className:'bg '+(it.ok?'bg-g':'bg-r')},it.ok?'OK':'不足 '+fm(it.shortage)))
+                    h('td',{style:{textAlign:'center'}},it.orderItem?h('span',{className:'bg bg-p'},it.und?'要色確定':(it.reuse?'在庫未登録':'発注依頼')):h('span',{className:'bg '+(it.ok?'bg-g':'bg-r')},it.ok?'OK':'不足 '+fm(it.shortage)))
                   );
                 });
               })())
             ))
           ):null,
+          hasReuseLock(lines[0])?reuseLockAlert('action',true):null,/* v20.83 */
           /* Action buttons */
           h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},
             /* v18.38 修正箇所3②: 営業も見積を保存できるようになったため文言を統一 */
@@ -17980,6 +17991,7 @@ function InvPage(p){
         h('button',{className:'btn btn-gn',onClick:function(){printQuote(quoteOrder[0],'quote');}},'見積書印刷')
       )},
       h('div',{style:{padding:10}},
+        hasReuseLock(quoteOrder[0].lines)?h('div',{className:'no-print'},reuseLockAlert('quote',true)):null,/* v20.83 */
         /* v19.61: 代理店の見積 — 代理店価格で計算していることと、代理店価格の無い商品の注意 */
         (function(){
           var ag=agentOfCid(quoteOrder[0].cid);
@@ -20220,7 +20232,7 @@ function OrdersPage(p){
                 paidBox(o)):null,
               (function(){var rd=orderReadiness(o);if(!rd.has)return null;
                 /* v18.40 修正１⑧: 在庫不足で仮押さえしきれなかった分は、その不足数量を赤字で明示する */
-                var shortQty=(o.unsecuredParts||[]).reduce(function(s,it){return s+(parseInt(it.qty)||0);},0);
+                var shortQty=(o.unsecuredParts||[]).reduce(function(s,it){return s+(isReuseKey(it.key)?0:parseInt(it.qty)||0);},0);
                 return rd.ready
                 ?h('div',{style:{marginTop:2,fontSize:8,fontWeight:700,color:'#065F46',background:'#ECFDF5',border:'1px solid #A7F3D0',borderRadius:3,padding:'1px 4px',display:'inline-block'},title:'発注待ちパーツが入庫で揃いました。出荷へ進めます'},'🟢 入庫済・出荷可')
                 :h('div',{style:{marginTop:2,fontSize:8,fontWeight:700,color:'#C53030',background:'#FEF2F2',border:'1px solid #FCA5A5',borderRadius:3,padding:'1px 4px',display:'inline-block'},title:'在庫不足のため一部未確保（発注待ち・未入庫）です'},'⚠ 在庫不足 '+rd.shortCount+'/'+rd.total+'件（不足'+fm(shortQty)+'点）');})(),
@@ -21626,6 +21638,7 @@ function OrdersPage(p){
             '発注書付にする'),
           h('button',{className:'btn btn-gn','data-agentqprint':'1',onClick:function(){agentQFlush(m.no);if(!openPrintWindow(agentDocHTML(o,'quote').html))p.toast('ポップアップを許可してください');}},'見積書印刷'))},
         h('div',{style:{padding:10}},
+          hasReuseLock(o.lines)?h('div',{className:'no-print'},reuseLockAlert('agentquote',true)):null,/* v20.83 */
           h('div',{className:'no-print',style:{marginBottom:8,padding:'6px 10px',borderRadius:6,fontSize:10,background:'#FFF7ED',border:'1.5px solid #FDBA74',color:'#9A3412'}},
             h('div',{style:{fontWeight:700}},'🏷 代理店帳票（'+F.name+' の様式・エンドユーザー宛）の見積書です'),
             h('div',{style:{marginTop:2,fontSize:9}},'編集のしかたは在庫確認・見積の見積書作成画面と同じです（明細の行の追加・値引き・並べ替え・単価・送料・定型文など）。ここで直した内容は代理店帳票だけに効き、今の帳票は変わりません。'),
@@ -25583,7 +25596,7 @@ function spnPeriodSheets(sheets,st,R,PR,cfg,fy,at){
     SPN_PERIOD_WHS.forEach(function(w){
       var z=r.w[w],c=G[w];
       S.set(rr,c,z.need[0],sN(b));S.set(rr,c+1,z.need[1],sN(b));S.set(rr,c+2,z.need[2],sN(b));S.set(rr,c+3,z.spare,sN(b));
-      if(x.open||x.ns){var tx=x.open?'扉なし':'色決定後';S.set(rr,c+4,null,sN(b));S.set(rr,c+5,null,sN(b));S.set(rr,c+6,null,sN(b));S.set(rr,c+7,null,sN(b));S.set(rr,c+8,tx,sNote(b));S.set(rr,c+9,'OK',sNote(b));}
+      if(x.open||x.ns){var tx=x.open?'扉なし':spnNsTxt(x);S.set(rr,c+4,null,sN(b));S.set(rr,c+5,null,sN(b));S.set(rr,c+6,null,sN(b));S.set(rr,c+7,null,sN(b));S.set(rr,c+8,tx,sNote(b));S.set(rr,c+9,'OK',sNote(b));}
       else{S.set(rr,c+4,z.have,sN(b));S.set(rr,c+5,z.ord[0],sN(b,1));S.set(rr,c+6,z.ord[1],sN(b,1));S.set(rr,c+7,z.ord[2],sN(b,1));S.set(rr,c+8,z.tot,sN(b,1));S.set(rr,c+9,z.ok?'OK':'✕',sNote(b));}
     });
   });
@@ -25804,7 +25817,7 @@ function spnCompute(D,cfg,excl){
     var cat=isD?'扉':(common?'鍵・錠・付属':((key.indexOf('Screw')>=0||SPN_SMALL_KEYS.indexOf(key)>=0)?'ネジ・小物':'本体の部材'));
     var cl=isD?(col==='open'?'オープン（扉なし）':(col==='und'||col.indexOf('und')===0)?'扉色未定':((COLORS[L]||{})[col]||col)):'';
     return {cat:cat,line:common?'共通（全ライン）':(LINE_N[L]||L),L:L,key:key,name:isD?(key==='doorH'?'扉〈ホタ〉':'扉'):(LBL[key]||key),
-      size:({sml:'SMLXL',ss:'SS・3S'})[sub]||sub,color:cl,isD:isD,nostock:isD&&(col==='open'||col.indexOf('und')===0)};
+      size:({sml:'SMLXL',ss:'SS・3S'})[sub]||sub,color:cl,isD:isD,nostock:(isD&&(col==='open'||col.indexOf('und')===0))||isReuseKey(key)};/* v20.83: リユース品は発注しない（必要数だけ出す） */
   }
   var CAT_ORDER=['本体の部材','扉','ネジ・小物','鍵・錠・付属'],SIZE_ORDER=['SS','3S','S','M','L','XL','sml','ss',''];
   function sk(k){
@@ -25815,7 +25828,7 @@ function spnCompute(D,cfg,excl){
   function rule(k){
     var p=parts(k),t=p[0],L=p[1],key=p[2],sub=p[3],col=p[4];
     if(t==='D')return col==='open'?'open':'door';
-    if(key==='doorNoSealSML')return 'none';
+    if(key==='doorNoSealSML'||isReuseKey(key))return 'none';/* v20.83: リユース品は予備を足さない */
     if((key==='shelf'||key==='shelf_bk')&&!(key==='shelf_bk'&&sub==='sml'&&L==='jp2'))return 'shelfcase';
     if(key==='base'&&L==='jp2')return 'basegy';
     if(key==='anchorCap'&&sub==='gy'&&L==='jp2')return 'anchor';
@@ -25905,6 +25918,7 @@ function spnCompute(D,cfg,excl){
   return {rows:rows,orders:orders,odd:odd,P:P,X:X,excl:Object.keys(ex),nAll:D.orders.length,nLost:D.orders.filter(function(o){return o.status==='失注';}).length,needW:needW};
 }
 /* ---------- Excel（書式つき・複数シート。式は入れず計算済みの数） ---------- */
+function spnNsTxt(x){return isReuseKey((((x&&x.i)||{}).key))?'リユース品':'色決定後';}/* v20.83: 発注数を出さない行の表示 */
 function spnColL(n){var s='';while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
 function spnStyles(){
   var fonts=[],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],xfs=[],map={};
@@ -26046,11 +26060,11 @@ function spnBuildXlsx(R,D,fy,at,hist,PR,cfg){
       var c0=G[w],y=x.w[w];
       S.set(r,c0,y.n||null,sN(b));S.set(r,c0+1,y.need,sN(b));S.set(r,c0+2,y.spare,sN(b));
       if(x.open){S.set(r,c0+3,null,sN(b));S.set(r,c0+4,'扉なし',sNote(b));S.set(r,c0+5,null,sN(b));S.set(r,c0+6,null,sN(b));}
-      else if(x.ns){S.set(r,c0+3,null,sN(b));S.set(r,c0+4,'色決定後',sNote(b));S.set(r,c0+5,null,sN(b));S.set(r,c0+6,null,sN(b));}
+      else if(x.ns){S.set(r,c0+3,null,sN(b));S.set(r,c0+4,spnNsTxt(x),sNote(b));S.set(r,c0+5,null,sN(b));S.set(r,c0+6,null,sN(b));}
       else{S.set(r,c0+3,y.free,sN(b));S.set(r,c0+4,y.short,sN(b));S.set(r,c0+5,y.fromH,sN(b));S.set(r,c0+6,y.order,sN(b,1));}
     });
     S.set(r,HC,x.h.n||null,sN(b));S.set(r,HC+1,x.h.need,sN(b));S.set(r,HC+2,x.h.target,sN(b));
-    if(x.open||x.ns){S.set(r,HC+3,null,sN(b));S.set(r,HC+4,x.open?'扉なし':'色決定後',sNote(b));S.set(r,HC+5,null,sN(b));S.set(r,TC,null,sN(b));}
+    if(x.open||x.ns){S.set(r,HC+3,null,sN(b));S.set(r,HC+4,x.open?'扉なし':spnNsTxt(x),sNote(b));S.set(r,HC+5,null,sN(b));S.set(r,TC,null,sN(b));}
     else{S.set(r,HC+3,x.h.free,sN(b));S.set(r,HC+4,x.h.short,sN(b,1));S.set(r,HC+5,x.h.give,sN(b));S.set(r,TC,x.total,sN(b,1));}
   });
   var last=HR+rows.length,rn=last+2;
@@ -26072,11 +26086,11 @@ function spnBuildXlsx(R,D,fy,at,hist,PR,cfg){
       else if(w==='sapporo'){if(!(nw>0))return;}
       else if(!(nw>0||['generic','basegy','anchor'].indexOf(x.rule)>=0))return;
       var b=nn%2===1,i=x.i,vals;
-      if(w==='honsha')vals=[x.h.need,x.h.target,x.h.need+x.h.target].concat(x.ns?[null,'色決定後',null]:[x.h.free,x.h.short,x.h.give]);
-      else{var y=x.w[w];vals=[y.need,y.spare,y.need+y.spare].concat(x.ns?[null,'色決定後',null,null]:[y.free,y.short,y.fromH,y.order]);}
+      if(w==='honsha')vals=[x.h.need,x.h.target,x.h.need+x.h.target].concat(x.ns?[null,spnNsTxt(x),null]:[x.h.free,x.h.short,x.h.give]);
+      else{var y=x.w[w];vals=[y.need,y.spare,y.need+y.spare].concat(x.ns?[null,spnNsTxt(x),null,null]:[y.free,y.short,y.fromH,y.order]);}
       [i.cat,i.line,i.name,i.size,i.color].forEach(function(v,j){X.set(rr,j+1,v,sT(b,j===2));});
       var oc=w==='honsha'?10:12;
-      vals.forEach(function(v,j){var c=6+j;X.set(rr,c,v,v==='色決定後'?sNote(b):sN(b,c===oc));});
+      vals.forEach(function(v,j){var c=6+j;X.set(rr,c,v,v===spnNsTxt(x)?sNote(b):sN(b,c===oc));});
       rr++;nn++;
     });
     X.freeze=[6,5];X.filter='A4:'+spnColL(t.length)+Math.max(4,rr-1);X.titles=[4,4];X.print={paper:9,land:true};
@@ -26835,7 +26849,7 @@ function SpringPartsPanel(p){
             var s=q[0].trim();if(!s)return true;
             return (r.x.i.name+' '+r.x.i.size+' '+r.x.i.color+' '+r.x.i.line).toLowerCase().indexOf(s.toLowerCase())>=0;
           }).map(function(r){
-            var x=r.x,cd=x.open?'扉なし':(x.ns?'色決定後':null);
+            var x=r.x,cd=x.open?'扉なし':(x.ns?spnNsTxt(x):null);
             return h('tr',{key:x.k,'data-spnprow':x.k},
               h('td',{style:td},x.i.name),h('td',{style:td},x.i.line),h('td',{style:td},x.i.size),h('td',{style:td},x.i.color),
               SPN_PERIOD_WHS.map(function(w){
@@ -26881,7 +26895,7 @@ function SpringPartsPanel(p){
         h('table',{style:{borderCollapse:'collapse',width:'100%'}},
           h('thead',null,h('tr',null,['区分','製品ライン','部材','サイズ','扉色','必要数','予備','新柏 発注','尼高 発注','札幌 発注','本社 発注','本社から回す','発注数合計'].map(function(t){return h('th',{key:t,style:th},t);}))),
           h('tbody',null,list.map(function(x){
-            var cd=x.open?'扉なし':(x.ns?'色決定後':null);
+            var cd=x.open?'扉なし':(x.ns?spnNsTxt(x):null);
             function o(v){return cd?h('span',{style:{fontSize:10,color:'#975A16'}},cd):(v?fm(v):'');}
             return h('tr',{key:x.k,'data-spnrow':x.k},
               h('td',{style:td},x.i.cat),h('td',{style:td},x.i.line),h('td',{style:td},x.i.name),h('td',{style:td},x.i.size),h('td',{style:td},x.i.color),
@@ -28784,6 +28798,7 @@ function PartsPage(p){
     /* v18.40 修正１⑥: 廃番の旧型ダイヤル錠H110/H111は部材在庫一覧の在庫表から削除（在庫データ自体は保持、他画面には影響しない） */
     {label:'ダイヤル錠 DST',key:'dialDST',cat:'lock'},
     {label:'ダイヤル錠(D003)',key:'dialD003',cat:'lock'},/* v18.97 修正27① 共通 */
+    {label:'ダイヤル錠（リユース品）',key:'dialReuse',cat:'lock'},/* v20.83 */
     {label:'南京錠',key:'padlock',cat:'lock'},
     {label:'コインリターン錠',key:'coinReturn',cat:'lock'},
     /* v18.97 修正27①: 台湾製のハンガーパイプはグレー（表示名だけ下で差し替える。取込の照合用に両方の表記を alias に持つ） */
@@ -29004,6 +29019,7 @@ function PartsPage(p){
           /* v14.5 C7: 実在庫を持つ旧キーを画面にも表示（Excelと項目一致） */
           uniRows.push({item:'',variant:'DST',key:'dialDST',irisu:iGet('dialDST')});
           uniRows.push({item:'',variant:'D003',key:'dialD003',irisu:iGet('dialD003')});/* v18.97 修正27① 共通 */
+          uniRows.push({item:'',variant:'リユース品',key:'dialReuse',irisu:iGet('dialReuse')});/* v20.83 */
           /* 17. 南京錠 */
           uniRows.push({item:'南京錠',variant:'',key:'padlock',irisu:iGet('padlock')});
           /* 18. シリンダー錠 */
@@ -29454,6 +29470,7 @@ function PartsPage(p){
               snapRows.push({item:'ダイヤル錠 H112(自由式)',key:'dialH112'});
               snapRows.push({item:'ダイヤル錠 DST',key:'dialDST'});
               snapRows.push({item:'ダイヤル錠(D003)',key:'dialD003'});/* v18.97 修正27① */
+              snapRows.push({item:'ダイヤル錠（リユース品）',key:'dialReuse'});/* v20.83 */
               snapRows.push({item:'南京錠',key:'padlock'});
               snapRows.push({item:'シリンダー錠 カム長スタンダード',key:'cylinderLongStd'});
               snapRows.push({item:'シリンダー錠 カム長Fマスター',key:'cylinderLongF'});
@@ -29846,6 +29863,7 @@ function PartsPage(p){
         uniR.push({item:'ダイヤル錠H111(旧)',variant:'',key:'dialH111',irisu:iG('dialH111')});
         uniR.push({item:'ダイヤル錠DST',variant:'',key:'dialDST',irisu:iG('dialDST')});
         uniR.push({item:'ダイヤル錠(D003)',variant:'',key:'dialD003',irisu:iG('dialD003'),onlyIfUsed:true});/* v18.97 修正27① */
+        uniR.push({item:'ダイヤル錠（リユース品）',variant:'',key:'dialReuse',irisu:iG('dialReuse'),onlyIfUsed:true});/* v20.83 */
         ['F','B','C','D','L'].forEach(function(mk){uniR.push({item:mk+'マスターキー',variant:'',key:'masterKey'+mk,irisu:iG('masterKey'+mk),onlyIfUsed:true});});/* v18.97 修正27① */
         uniR.push({item:'南京錠',variant:'',key:'padlock',irisu:iG('padlock')});
         uniR.push({item:'コインリターン錠',variant:'',key:'coinReturn',irisu:iG('coinReturn')});
@@ -30214,6 +30232,7 @@ function PartsPage(p){
         uniR.push({item:'ダイヤル錠H111(旧)',variant:'',key:'dialH111',irisu:iG('dialH111')});
         uniR.push({item:'ダイヤル錠DST',variant:'',key:'dialDST',irisu:iG('dialDST')});
         uniR.push({item:'ダイヤル錠(D003)',variant:'',key:'dialD003',irisu:iG('dialD003'),onlyIfUsed:true});/* v18.97 修正27① */
+        uniR.push({item:'ダイヤル錠（リユース品）',variant:'',key:'dialReuse',irisu:iG('dialReuse'),onlyIfUsed:true});/* v20.83 */
         ['F','B','C','D','L'].forEach(function(mk){uniR.push({item:mk+'マスターキー',variant:'',key:'masterKey'+mk,irisu:iG('masterKey'+mk),onlyIfUsed:true});});/* v18.97 修正27① */
         uniR.push({item:'南京錠',variant:'',key:'padlock',irisu:iG('padlock')});
         uniR.push({item:'コインリターン錠',variant:'',key:'coinReturn',irisu:iG('coinReturn')});
@@ -30488,7 +30507,7 @@ function PartsPage(p){
             held2.forEach(function(o){
               var c=CUSTS.find(function(x){return x.id===o.cid;});
               var totalQty=o.lines.reduce(function(s,l){return l.isFreeInput?s:s+l.qty;},0);
-              wsData.push([o.no,c?c.name:'',o.date,WH_MAP[o.wh]?WH_MAP[o.wh].n:'',totalQty,o.shipping||0,o.lines.length,(o.unsecuredParts||[]).length]);
+              wsData.push([o.no,c?c.name:'',o.date,WH_MAP[o.wh]?WH_MAP[o.wh].n:'',totalQty,o.shipping||0,o.lines.length,(o.unsecuredParts||[]).filter(function(u){return !isReuseKey(u.key);}).length]);
             });
             /* パーツ別シート */
             var ws=XLSX.utils.aoa_to_sheet(wsData);
@@ -30911,11 +30930,11 @@ function PartsPage(p){
           );
         })(),
         /* v14 A8: 未確保パーツ（発注待ち）の表示 */
-        heldDetail[0].unsecuredParts&&heldDetail[0].unsecuredParts.length>0?h('div',{style:{marginBottom:10,padding:8,background:'#FEF2F2',borderRadius:6,border:'1px solid #FCA5A5'}},
-          h('div',{style:{fontSize:11,fontWeight:700,marginBottom:4,color:'#991B1B'}},'⚠️ 未確保パーツ（発注待ち）: '+heldDetail[0].unsecuredParts.length+'件'),
+        orderReadiness(heldDetail[0]).has?h('div',{style:{marginBottom:10,padding:8,background:'#FEF2F2',borderRadius:6,border:'1px solid #FCA5A5'}},
+          h('div',{style:{fontSize:11,fontWeight:700,marginBottom:4,color:'#991B1B'}},'⚠️ 未確保パーツ（発注待ち）: '+heldDetail[0].unsecuredParts.filter(function(u){return !isReuseKey(u.key);}).length+'件'),
           h('table',{className:'tbl',style:{fontSize:10}},
             h('thead',null,h('tr',null,h('th',null,'パーツ'),h('th',null,'倉庫'),h('th',{style:{textAlign:'right',width:60}},'不足数'))),
-            h('tbody',null,heldDetail[0].unsecuredParts.map(function(u,i){
+            h('tbody',null,heldDetail[0].unsecuredParts.filter(function(u){return !isReuseKey(u.key);}).map(function(u,i){
               var lineMark=(LINES.find(function(l){return l.id===u.line;})||{}).mark||'';
               return h('tr',{key:i,style:{background:'#FEE2E2'}},h('td',null,lineMark+' '+u.label),h('td',null,(WH_MAP[u.wh]||{n:u.wh}).n),h('td',{style:{textAlign:'right',fontWeight:700,color:'#991B1B'}},fm(u.qty)));
             }))
