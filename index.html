@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.79（春先の必要部材: 別案の案件を一覧表示・数える案を選択）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.79（春先の必要部材: 別案の案件を一覧表示・数える案を選択／自由入力の支払条件でも支払期日を自動計算）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -10100,7 +10100,7 @@ function shipDocDeliveryText(order,cust){
      ・「前払い（銀行振り込み）」「新規前入金」は日付ではなく★「前払い」と記載する。
      ・土日にあたる日は★前営業日（金曜）へ繰り上げる。
        ★祝日マスタが無いので祝日は判定できない（年末年始・GWにかかる月末は ✎ で手修正すること）。
-     ・上記に当てはまらない自由入力の支払条件は計算できないので★空欄（✎で手入力する）。
+     ・自由入力でも「○日締め翌月○日」などの形なら計算する（v20.79）。それ以外は計算できないので★空欄（✎で手入力する）。
    ★請求日・支払条件を ✎ で手修正したら、支払期日の自動値もそれに追随する（docEditHeader の末尾で計算）。 */
 function parseDocDate(s){
   var m=/(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/.exec(String(s||''));
@@ -10129,15 +10129,19 @@ function payDueTextOf(invoiceDate,payTerms){
   if(/前払|前入金/.test(pt))return '前払い（銀行振り込み）';
   var base=parseDocDate(invoiceDate);
   if(!base)return '';
+  /* v20.79（2026-12-23 QT-2026-517「20日締め翌月10日支払い」で期日が出ない）: 自由入力の「○日締め／月末締め」＋「当月・翌月・翌々月」の「末・○日」を読む。
+     全角の数字・「締」だけ・間の「、」や「の」も可。支払日がその月に無いとき（2/30 など）は末日。支払日が請求日より前になる組み合わせは空欄。 */
+  try{pt=pt.normalize('NFKC');}catch(e){}
+  pt=pt.replace(/\s+/g,'');
   var due=null,mm;
-  if((mm=/納品後\s*(\d+)\s*日/.exec(pt))){
+  if((mm=/(?:納品|請求(?:書?発行)?)(?:日)?(?:後|から|より)(\d+)日/.exec(pt))){
     due=new Date(base.getFullYear(),base.getMonth(),base.getDate()+parseInt(mm[1],10));
-  }else if(/末\s*締め?\s*翌月末/.test(pt)){
-    due=endOfMonthDate(base.getFullYear(),base.getMonth()+1);/* 当月末締め → 翌月末 */
-  }else if((mm=/(\d+)\s*日?\s*締め?\s*翌月末/.exec(pt))){
-    var cut=parseInt(mm[1],10);
-    var cm=base.getMonth()+(base.getDate()<=cut?0:1);/* 締め日を過ぎていたら次の締めへ */
-    due=endOfMonthDate(base.getFullYear(),cm+1);
+  }else if((mm=/(?:(末)日?|(\d+)日?)締め?(?:切り?)?[、,・\/の]*(当月|翌々月?|翌翌月?|翌月?)の?(?:(末)|(\d+)日)/.exec(pt))){
+    var cm=base.getMonth()+((mm[1]||base.getDate()<=parseInt(mm[2],10))?0:1);/* 締め日を過ぎていたら次の締めへ */
+    var pm=cm+(mm[3]==='当月'?0:(/^翌[々翌]/.test(mm[3])?2:1));
+    due=endOfMonthDate(base.getFullYear(),pm);
+    if(!mm[4]){var pd=parseInt(mm[5],10);if(pd<1||pd>31)return '';if(pd<due.getDate())due.setDate(pd);}
+    if(due<base)return '';
   }
   if(!due)return '';
   return slashYmd(toBusinessDayBack(due));
