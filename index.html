@@ -22744,6 +22744,8 @@ function ykPOBuildXlsx(st){
   /* v20.85: 小計・消費税の計算式も1円単位に（切り捨て） */
   xml=xml.replace('<c r="H105" s="41">','<c r="H105" s="27">');/* 取っ手プレートの単価は整数になったので、ほかの行と同じ書式に */
   xml=xml.replace('<f>SUM(J11:J177)</f>','<f>ROUND(SUM(J11:J177),0)</f>').replace('<f>J180*0.1</f>','<f>ROUNDDOWN(J180*0.1,0)</f>');
+  /* v20.88: 小計が1,000万円を超えると印刷で #### になるため J列だけ広げる */
+  xml=xml.replace('<col min="8" max="11" width="11.875" style="1" customWidth="1"/>','<col min="8" max="9" width="11.875" style="1" customWidth="1"/><col min="10" max="10" width="14.5" style="1" customWidth="1"/><col min="11" max="11" width="11.875" style="1" customWidth="1"/>');
   var tplRow=(xml.match(/<row r="177"[^>]*>[\s\S]*?<\/row>/)||[''])[0];
   var lines=ykPOLines(st.qty,st.edit,st.extra),am=ykPOAmounts(lines),has={};
   lines.forEach(function(l){has[l.row]=l;});
