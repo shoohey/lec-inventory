@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<title>【在庫管理システム】春先の八木熊の発注書を自動で作れるようになりました（v20.92）</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f7fa;--tx:#1a1a2e;--tx2:#4a5568;--ac:#1e3a5f;
+  --ok:#276749;--wn:#975a16;--er:#c53030;--bd:#e2e8f0;
+  --wnbg:#fffaf0;--erbg:#fff5f5;--okbg:#f0fff4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:'Noto Sans JP',system-ui,sans-serif;font-weight:400;
+  font-size:16px;line-height:1.9;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 72px}
+
+/* ===== ヘッダー ===== */
+header{background:var(--ac);color:#fff;padding:36px 0 30px;margin-bottom:34px}
+header .wrap{padding-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;opacity:.82;margin:0 0 10px}
+h1{font-size:28px;line-height:1.45;font-weight:900;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;opacity:.95}
+.badge{
+  font-family:Inter,'Noto Sans JP',sans-serif;font-weight:800;font-size:14px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 13px;letter-spacing:.02em;
+}
+
+/* ===== 導入 ===== */
+.lead{font-size:16px;margin:0 0 26px}
+.lead p{margin:0 0 12px}
+.note{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:14px 18px;font-size:14px;color:var(--tx2);margin:0 0 30px;line-height:1.85;
+}
+.note b{color:var(--tx)}
+
+/* ===== 目次 ===== */
+nav.toc{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:18px 22px;margin:0 0 40px;box-shadow:0 4px 16px rgba(0,0,0,.06);
+}
+nav.toc h2{font-size:12px;letter-spacing:.14em;color:var(--ac);font-weight:700;margin:0 0 10px}
+nav.toc ol{margin:0;padding-left:1.35em}
+nav.toc li{font-size:14px;line-height:1.95}
+nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{color:var(--ac);border-bottom-color:var(--bd)}
+nav.toc .tag{font-size:11px;font-weight:700;color:var(--er);margin-left:6px}
+
+/* ===== セクション ===== */
+h2.sec{
+  font-size:13px;letter-spacing:.14em;font-weight:700;color:var(--ac);
+  margin:44px 0 16px;padding-bottom:9px;border-bottom:2px solid var(--ac);
+}
+.item{
+  border:1px solid var(--bd);border-radius:8px;background:var(--bg);
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:22px 24px;margin:0 0 18px;scroll-margin-top:18px;
+}
+.item.key{border-left:5px solid var(--er)}
+h3{font-size:18px;line-height:1.55;font-weight:700;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h3 .n{
+  font-family:Inter,sans-serif;font-weight:800;font-size:20px;color:var(--ac);
+  min-width:1.4em;
+}
+.pill{
+  font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;
+  padding:2px 8px;line-height:1.7;white-space:nowrap;
+}
+.pill.imp{background:var(--erbg);color:var(--er);border:1px solid #f5c6c0}
+.pill.fix{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.pill.add{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.item p{margin:10px 0 0}
+.item ul{margin:10px 0 0;padding-left:1.3em}
+.item li{margin:4px 0}
+.item li::marker{color:var(--ac)}
+.sub{font-size:14px;color:var(--tx2)}
+
+/* 変更前後 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+.ba>div{border:1px solid var(--bd);border-radius:8px;padding:14px 16px;background:var(--bg2);font-size:14px;line-height:1.85}
+.ba .now{background:#f3f7fc;border-color:#c9d9ea}
+.ba h4{font-size:11px;letter-spacing:.1em;font-weight:700;margin:0 0 8px;color:var(--tx2)}
+.ba .now h4{color:var(--ac)}
+.ba .step{margin:0 0 6px}
+.ba .step:last-child{margin-bottom:0}
+.arw{color:var(--ac);font-weight:700}
+
+/* 操作手順 */
+.how{
+  background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--ac);
+  border-radius:0 8px 8px 0;padding:12px 16px;margin:14px 0 0;font-size:14px;line-height:1.85;
+}
+.how b{color:var(--ac);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+kbd{
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;
+  background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;
+}
+.warnbox{
+  background:var(--wnbg);border:1px solid #f0d9a8;border-radius:8px;
+  padding:12px 16px;margin:14px 0 0;font-size:14px;color:#6b3f0a;line-height:1.85;
+}
+.ex{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:12px 16px;margin:12px 0 0;font-size:14px;line-height:1.9;
+}
+.ex .lbl{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--tx2);display:block;margin-bottom:4px}
+.ex s{color:#94a3b8;text-decoration-thickness:1px}
+.ex strong{color:var(--ac)}
+
+/* ===== フッター ===== */
+.foot{
+  margin-top:48px;padding-top:24px;border-top:1px solid var(--bd);
+  font-size:14px;color:var(--tx2);line-height:1.9;
+}
+.foot a{color:var(--ac)}
+details.chat{
+  margin-top:28px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);
+}
+details.chat summary{
+  cursor:pointer;padding:12px 18px;font-size:13px;font-weight:700;color:var(--ac);list-style:none;
+}
+details.chat summary::-webkit-details-marker{display:none}
+details.chat summary::before{content:'▶ ';font-size:10px}
+details.chat[open] summary::before{content:'▼ '}
+details.chat .body{padding:0 18px 18px}
+details.chat textarea{
+  width:100%;height:230px;font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.85;
+  border:1px solid var(--bd);border-radius:6px;padding:12px;background:#fff;color:var(--tx);resize:vertical;
+}
+.copy{
+  margin-top:10px;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
+  background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer;
+}
+.copy:hover{background:#2a4f7a}
+
+@media (max-width:640px){
+  body{font-size:15px}
+  header{padding:28px 0 24px}
+  h1{font-size:22px}
+  h3{font-size:16px}
+  .item{padding:18px 16px}
+  .ba{grid-template-columns:1fr}
+  nav.toc{padding:16px 18px}
+}
+@media print{
+  header{background:#fff;color:var(--tx);border-bottom:2px solid var(--ac)}
+  .badge{border-color:var(--bd);background:var(--bg2);color:var(--ac)}
+  .item{box-shadow:none;break-inside:avoid}
+  nav.toc,details.chat{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">LEC 在庫管理・見積システム</p>
+    <h1>春先の八木熊の発注書を、必要部材の計算から自動で作れるようになりました</h1>
+    <div class="meta">
+      <span class="badge">v20.92</span>
+      <span>2026年12月24日 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="lead">
+    <p>各位</p>
+    <p>「🌸 春先の必要部材」で計算した発注数から、<b>八木熊の発注書をそのまま作れる</b>ようになりました。数量を1つずつ打ち込む必要はありません。</p>
+    <p>入庫期限ごと（3期分け）と、期に分けない全量の、どちらでも作れます。</p>
+  </div>
+
+  <p class="note">
+    画面右上のバージョン表示が <b>v20.92</b> になっていない場合は、ページを再読み込み（F5）してください。<br>
+    場所: 部材在庫一覧 → <b>🌸 春先の必要部材</b><br>
+    システムはこちら → <a href="./" style="color:var(--ac)">在庫管理システムを開く</a>
+  </p>
+
+  <nav class="toc">
+    <h2>もくじ</h2>
+    <ol>
+      <li><a href="#s1">入庫期限ごと（3期分け）の発注書を作る</a></li>
+      <li><a href="#s2">期に分けない全量の発注書を作る（予備以外／予備）</a></li>
+      <li><a href="#s3">発注書タブに入れてから、Excel を出す</a></li>
+      <li><a href="#s4">まとめて印刷する（確認用）</a></li>
+      <li><a href="#s5">件名の「（システム計算）」で見分ける</a></li>
+      <li><a href="#s6">発注する前に確かめること</a><span class="tag">重要</span></li>
+    </ol>
+  </nav>
+
+  <h2 class="sec">発注書を作る</h2>
+
+  <section class="item" id="s1">
+    <h3><span class="n">1</span><span>入庫期限ごと（3期分け）の発注書を作る<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <div class="how"><b>操作</b><kbd>🌸 春先の必要部材</kbd> → <kbd>📅 3期分け</kbd> → 「📝 期ごとの八木熊の発注書」</div>
+    <ul>
+      <li>新柏・尼高それぞれ、①②③の入庫期限ごとに発注書を作れます。品目・数量・納品場所・納品希望日が自動で入ります。</li>
+      <li>数量は<b>箱の入数で切り上げ</b>ます。切り上げて余った分は、次の期の発注書から引きます。</li>
+      <li>同じ期の発注書が一覧にもうあるときは、<b>計算と違う品目</b>を見比べられます。<kbd>YK-… の数量を入れ替える</kbd> を押すと、発注書番号はそのままで数量だけ今の計算に直せます。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s2">
+    <h3><span class="n">2</span><span>期に分けない全量の発注書を作る（予備以外／予備）<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <div class="how"><b>操作</b><kbd>🌸 春先の必要部材</kbd> → <kbd>📝 全量の発注書（予備とそれ以外）</kbd></div>
+    <ul>
+      <li>新柏・尼高・札幌・本社ごとに、「<b>予備以外</b>」（案件で使う分）と「<b>予備</b>」の2枚に分かれます。</li>
+      <li>いちばん上の緑の行は、4倉庫を合わせた「<b>全倉庫</b>」の合計です（全部・予備以外・予備）。</li>
+      <li>空き在庫は「予備以外」に先に充てます。本社の予備は、条件で決めている在庫目標の分です。</li>
+      <li>納品希望日は空欄です。発注に使うときは発注書タブで入れてください。</li>
+    </ul>
+  </section>
+
+  <section class="item" id="s3">
+    <h3><span class="n">3</span><span>発注書タブに入れてから、Excel を出す<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <div class="how"><b>操作</b><kbd>発注書タブに入れる</kbd> または <kbd>新しい番号で作る</kbd> → <kbd>📝 発注書</kbd> タブで中身を確認 → <kbd>📊 Excel（八木熊様へ送る）</kbd></div>
+    <ul>
+      <li>これまでどおり、<b>Excel を出したときに発注書一覧へ登録</b>されます。ボタンを押しただけでは登録されません。</li>
+      <li>数量や品目は、発注書タブで手直しできます。</li>
+    </ul>
+  </section>
+
+  <h2 class="sec">確認する・見分ける</h2>
+
+  <section class="item" id="s4">
+    <h3><span class="n">4</span><span>まとめて印刷する（確認用）<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <div class="how"><b>操作</b><kbd>🖨 倉庫ごとの○枚まとめて印刷</kbd> ／ <kbd>🖨 全倉庫の3枚まとめて印刷</kbd> ／ <kbd>🖨 ○枚まとめて印刷</kbd>（3期分け）／ 各行の <kbd>🖨</kbd>（1枚だけ）</div>
+    <ul>
+      <li>社内で確認するための印刷です。「<b>確認用（発注書番号なし）</b>」と入り、発注書一覧には登録されません。</li>
+      <li>品目が多いときは複数ページになり、各ページに件名とページ番号が入ります。印刷画面で「PDFに保存」も選べます。</li>
+    </ul>
+    <div class="warnbox">八木熊様へ送る発注書には使わないでください。送るものは <b>3</b> の手順で出します。</div>
+  </section>
+
+  <section class="item" id="s5">
+    <h3><span class="n">5</span><span>件名の「（システム計算）」で見分ける<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <ul>
+      <li>この機能で作った発注書は、件名の最後に「<b>（システム計算）</b>」が付きます。Excel・PDF・ファイル名にも出ます。</li>
+      <li>春先の発注書は、発注書一覧の件名の横に「<b>システム計算</b>」（青）か「<b>手入力</b>」（グレー）の印が付きます。</li>
+    </ul>
+  </section>
+
+  <h2 class="sec">注意</h2>
+
+  <section class="item key" id="s6">
+    <h3><span class="n">6</span><span>発注する前に確かめること<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <div class="warnbox"><b>二重発注に注意してください。</b>計算は、すでに一覧にある発注書（発注済みで入庫前のもの）の数を引いていません。「期ごと」と「全量」の両方を送ると二重発注になります。重なる発注書があるときは画面に番号が赤字で出て、作る前にも確認が出ます。</div>
+    <ul>
+      <li><b>別案の見積</b>は、最初は全部の案が数に入っています。使わない案は <kbd>🔗 別案の案件</kbd> でチェックを外し、<kbd>💾 条件を保存</kbd> を押してください（事務の岩上さん・管理者が変えられます）。</li>
+      <li><b>扉色が未定の扉</b>は発注書に入りません。色が決まったら、発注書を作り直すか追加してください。</li>
+      <li><b>納品予定日が分からない案件</b>は、仮に①の期に入ります（3期分けの画面で黄色の行）。</li>
+      <li><b>鍵・トッテ・台湾製・Sα</b> などは八木熊の発注書に入りません。表の下の「八木熊の発注書に入らない部材」を開くと、必要な数が見られます。</li>
+    </ul>
+  </section>
+
+  <div class="foot">
+    <p>数がおかしい・画面が出ないときは、<b>倉庫と期（または予備以外／予備）、品目</b>を添えてご連絡ください。</p>
+  </div>
+
+  <details class="chat">
+    <summary>チャットで送る用の短縮版（コピーできます）</summary>
+    <div class="body">
+      <textarea id="short" readonly>【在庫管理システム 春先の八木熊の発注書を自動で作れます v20.92】
+場所：部材在庫一覧 → 🌸 春先の必要部材
+・「📅 3期分け」… 新柏・尼高の①②③ごとの発注書を作れます。一覧にある発注書の数量を、番号はそのままで入れ替えることもできます
+・「📝 全量の発注書」… 倉庫ごとに「予備以外」と「予備」に分けて作れます。全倉庫の合計も出ます
+・発注書タブに入れて中身を確認し、Excelを出すと一覧に登録されます（これまでどおり）
+・「🖨 まとめて印刷」は社内の確認用です（番号なし・一覧に登録しません）。八木熊様へは送らないでください
+・この機能で作った発注書は、件名に「（システム計算）」が付きます
+・★すでに一覧にある発注書の数は引いていません。「期ごと」と「全量」の両方を送ると二重発注になります
+・★使わない別案は「🔗 別案の案件」で外してください。扉色が未定の扉は発注書に入りません
+詳しくはこちら：https://shoohey.github.io/lec-inventory/oshirase-20261224b.html
+開いたままの画面は再読み込み（F5）してください。画面右上が v20.92 になっていれば新しい画面です。</textarea>
+      <button class="copy" id="cp" type="button">この内容をコピー</button>
+    </div>
+  </details>
+
+</div>
+<script>
+document.getElementById('cp').addEventListener('click',function(){
+  var t=document.getElementById('short'),b=this;
+  t.select();t.setSelectionRange(0,99999);
+  var done=function(){b.textContent='コピーしました';setTimeout(function(){b.textContent='この内容をコピー';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done();}catch(e){}});
+  }else{try{document.execCommand('copy');done();}catch(e){}}
+});
+</script>
+
+</body>
+</html>
