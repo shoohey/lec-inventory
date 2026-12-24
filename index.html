@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.91（春先の八木熊の発注書を全倉庫の合計でも出す・まとめて印刷）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.92（春先の発注書のまとめて印刷の文字を大きく・複数ページ）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -25770,7 +25770,7 @@ function spnPODiff(rec,pl){
 }
 function spnPOBadge(r){var y=spnPOIsSys(r);return h('span',{key:'b','data-spnpo-badge':y?'sys':'man',style:{marginLeft:4,padding:'0 5px',borderRadius:4,fontSize:9,fontWeight:700,whiteSpace:'nowrap',background:y?'#DBEAFE':'#F3F4F6',color:y?'#1D4ED8':'#4B5563'}},y?'システム計算':'手入力');}
 /* v20.90（2026-12-24 ユーザー「8枚の発注書を一度に印刷したい」）: 計算した発注書を続けて1回で印刷する（社長確認用など）。
-   番号は採らず「確認用」と入れる。一覧・発注書タブの下書きには触らない。1枚の発注書はA4の1ページに縮めて収める */
+   番号は採らず「確認用」と入れる。一覧・発注書タブの下書きには触らない。縮小はせず、入りきらない行は次のページへ（v20.92 ユーザー「フォントが小さいので複数ページになっても良いので見やすく」） */
 function spnPOBatchHTML(plans,cfg,fy,userName){
   var L=plans.filter(function(pl){return pl.lines.length;});
   var html=mergePrintHTML(L.map(function(pl){
@@ -25778,8 +25778,19 @@ function spnPOBatchHTML(plans,cfg,fy,userName){
   }));
   if(!html)return '';
   html=html.replace(/<title>[^<]*<\/title>/,'<title>八木熊様注文書_確認用_'+fy+'年春先_'+L.length+'枚_'+ykPOYmd().replace(/-/g,'')+'</title>');
-  /* 高さを測って、行が多ければ余白を詰めてから縮める（幅は用紙いっぱいのまま）。297mm＝約1122px。縮めても罫線は1pxのままなので、行の数だけ高さを足して見積もる */
-  var fit='<style>.tight table.d td,.tight table.d th{padding:1px 4px;line-height:1.15}.tight .bk{margin-top:4px}</style><scr'+'ipt>(function(){var a=document.querySelectorAll(".pg");function fitz(g){var z=1,n=g.querySelectorAll("tr").length;g.style.width="210mm";while(z>0.5&&g.offsetHeight*z+n*(1-z)*1.5>1060){z=Math.round((z-0.02)*100)/100;g.style.width=(210/z)+"mm";}return z;}for(var i=0;i<a.length;i++){var g=a[i],z=fitz(g);if(z<0.9){g.className+=" tight";z=fitz(g);}if(z<1)g.style.zoom=z;g.setAttribute("data-z",z);}})();</scr'+'ipt>';
+  /* 行を1つずつ入れて高さを測り、A4（297mm＝約1122px）を超えたら次のページ。見出しの行・件名・ページ番号は全ページに入れる */
+  var css='<style>.pg{position:relative;padding:11mm 8mm 13mm}.f,.f td{font-size:14px}.lec{font-size:12px}.dt{font-size:13px}.tot{font-size:16px}.tot b{font-size:21px}'
+    +'table.d td{font-size:13px;font-weight:500;padding:3px 4px;white-space:nowrap}table.d td:nth-child(3){white-space:normal}table.d tr:last-child td:nth-child(3){white-space:nowrap}table.d th{font-size:12px;padding:4px 3px;white-space:nowrap}'
+    +'.sum td{font-size:14px;padding:4px 8px;min-width:32mm}.ct{font-size:14px;font-weight:700}.pn{position:absolute;left:8mm;right:8mm;bottom:5mm;text-align:center;font-size:12px}</style>';
+  var fit=css+'<scr'+'ipt>(function(){var H=1112;function cut(g){'
+    +'var t=g.querySelector("table.d"),b=t.tBodies[0],R=[].slice.call(b.rows),tot=R.pop(),sum=g.querySelector("table.sum"),sj=g.querySelector(".f td:nth-child(2)").textContent,P=[g],cur=g,cb=b;'
+    +'R.concat(tot).forEach(function(r){b.removeChild(r);});sum.parentNode.removeChild(sum);'
+    +'function add(){var n=document.createElement("div");n.className="pg";n.style.breakBefore="page";n.innerHTML="<div class=ct></div><table class=d></table>";n.firstChild.textContent=sj+"（続き）";'
+    +'var x=n.lastChild;x.appendChild(t.tHead.cloneNode(true));cb=x.appendChild(document.createElement("tbody"));cur.parentNode.insertBefore(n,cur.nextSibling);cur=n;P.push(n);}'
+    +'R.forEach(function(r){cb.appendChild(r);if(cur.offsetHeight>H){cb.removeChild(r);add();cb.appendChild(r);}});'
+    +'cb.appendChild(tot);cur.appendChild(sum);if(cur.offsetHeight>H){cb.removeChild(tot);cur.removeChild(sum);var m=[].slice.call(cb.rows,-3);add();m.concat(tot).forEach(function(r){cb.appendChild(r);});cur.appendChild(sum);}'
+    +'P.forEach(function(q,i){q.style.height="296mm";var f=document.createElement("div");f.className="pn";f.textContent=sj+"　"+(i+1)+" / "+P.length+" ページ";q.appendChild(f);});}'
+    +'[].slice.call(document.querySelectorAll(".pg")).forEach(cut);})();</scr'+'ipt>';
   return html.replace('</body>',fit+'</body>');
 }
 function SpnPOBox(p){
