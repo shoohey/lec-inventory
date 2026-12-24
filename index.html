@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.87（スリープ復帰のときも1時間無操作で自動ログアウト）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.88（春先の3期分けから八木熊の発注書を作る）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -25666,6 +25666,101 @@ function spnPeriodCompute(R,cfg,fy){
   });
   return {rows:rows,list:list,bad:bad,pdef:spnPdef(cfg)};
 }
+/* ===== v20.88（2026-12-24 ユーザー「春先の必要部材で出してる部材の3期分けしてる発注書をだしたい」）=====
+   ・3期分けの発注数（新柏・尼高×①②③）を八木熊の注文書の品目（YK_PO_ROWS）に割り当てる。載せるのは日本製 Ver.2 で八木熊の品目にある部材だけ。
+   　黒とグレーの両方の行がある部材（上下共通・バック・サイド・ジョイント・レールなど）はグレーの行（在庫の部材に色の区別が無く、これまでの発注書もグレー）。
+   　取っ手プレートは入れない（色が決まらず、トッテは別の仕入先）。入らない部材は画面に出す。
+   ・数量は箱の入数で切り上げ。前の期で切り上げた余りは次の期で使う（①〜③の累計で切り上げる）。
+   ・「発注書タブに入れる」は下書きに入れるだけ。一覧への登録・Excel・PDF は今までどおり発注書タブで行う。 */
+var SPN_PO_WH={kashiwa:{n:'新柏',re:/野田船形/},amago:{n:'尼高',re:/西宮北/}};
+function spnPORowMap(){
+  var m={};
+  YK_PO_ROWS.forEach(function(r){
+    if(/取っ手プレート/.test(r[3]))return;
+    var x=ykRMap({code:r[1],size:r[2],name:r[3],door:r[4],kagi:r[5],body:r[6]});
+    x.items.forEach(function(it){
+      if(!it.main)return;
+      var k=spnK(it.key==='door'||it.key==='doorH',COMMON_STOCK_KEYS.indexOf(it.key)>=0?'jp2':it.lineId,it.key,it.sub,it.color);
+      if(!m[k]||(/Black/i.test(m[k][6])&&/Grey/i.test(r[6])))m[k]=r;
+    });
+  });
+  return m;
+}
+function spnPOSubject(cfg,fy,w,p){return fy+'年'+(parseInt(spnPdef(cfg)['in'+p],10)||3)+'月納品分_'+SPN_PO_WH[w].n+['①','②','③'][p-1];}
+/* 一覧にある同じ年度・倉庫・期の発注書（件名「2027年3月納品分_新柏①」など。最後に保存したもの） */
+function spnPOFind(fy,w,p){
+  var n=SPN_PO_WH[w].n,c=['①','②','③'][p-1];
+  return Object.keys(YK_PO_LIST||{}).map(function(k){return YK_PO_LIST[k];}).filter(function(r){
+    var t=String((r&&r.st&&r.st.subject)||'').replace(/\s/g,'');return r&&!r.del&&!r.movedTo&&t.indexOf(fy+'年')>=0&&t.indexOf(n+c)>=0;
+  }).sort(function(a,b){return String(a.at||'')<String(b.at||'')?1:-1;})[0]||null;
+}
+/* {plans:[{w,p,qty,src:{行:計算の数},lines,am}],out:{倉庫:[{x,ord}]}} */
+function spnPOPlans(PR,cfg,fy){
+  var M=spnPORowMap(),plans=[],out={};
+  SPN_PERIOD_WHS.forEach(function(w){
+    var q=[{},{},{}],src=[{},{},{}];out[w]=[];
+    PR.rows.forEach(function(r){
+      var z=r.w[w];if(!z||!z.ord||!(z.tot>0))return;
+      var y=M[r.x.k];if(!y){out[w].push({x:r.x,ord:z.ord});return;}
+      var iri=y[7]||1,need=0,put=0;
+      z.ord.forEach(function(n,i){
+        need+=n;if(n>0)src[i][y[0]]=n;
+        var a=Math.ceil(Math.max(0,need-put)/iri)*iri;if(a>0){q[i][y[0]]=a;put+=a;}
+      });
+    });
+    [1,2,3].forEach(function(p){var L=ykPOLines(q[p-1],{},[]);plans.push({w:w,p:p,qty:q[p-1],src:src[p-1],lines:L,am:ykPOAmounts(L)});});
+  });
+  return {plans:plans,out:out};
+}
+function spnPOSt(pl,cfg,fy,userName){
+  return {no:ykPONextNo(null),uid:ykPOUid(),date:ykPOYmd(),subject:spnPOSubject(cfg,fy,pl.w,pl.p),dest:YK_PO_DESTS.filter(function(d){return SPN_PO_WH[pl.w].re.test(d);})[0]||'',
+    want:fy+'/'+spnPdef(cfg)['in'+pl.p],staff:String(userName||'').split('/').pop().trim(),memo:'学校納品 '+spnPLabel(cfg,pl.p).slice(1)+(pl.p===1?'　＋予備':''),qty:Object.assign({},pl.qty),edit:{},extra:[],hideEmpty:true,pdfAt:''};
+}
+/* 一覧の発注書の数量と計算の数量の違い [{label,a:一覧,b:計算}] */
+function spnPODiff(rec,pl){
+  var a=(rec.st&&rec.st.qty)||{},ks={},o=[];Object.keys(a).concat(Object.keys(pl.qty)).forEach(function(k){ks[k]=1;});
+  ykPOAllRows(rec.st.edit,rec.st.extra).forEach(function(r){var k=String(r[0]);if(!ks[k])return;var x=+a[k]||0,y=+pl.qty[k]||0;if(x!==y)o.push({row:k,label:ykPOName(r),a:x,b:y});});
+  return o;
+}
+function SpnPOBox(p){
+  var open=us(''),pr=spnPOPlans(p.PR,p.cfg,p.fy);
+  var td={padding:'3px 6px',fontSize:11,borderBottom:'1px solid var(--g100)'},tdn=Object.assign({},td,{textAlign:'right'}),th={padding:'4px 6px',fontSize:10,background:'var(--nv)',color:'#fff',whiteSpace:'nowrap'};
+  /* rec があれば、その番号の数量だけ入れ替える（件名・納品場所・備考・手修正はそのまま） */
+  function put(pl,rec){
+    var d=ykPOLoadDraft(),dl=d&&d.no&&YK_PO_LIST[d.no]&&!YK_PO_LIST[d.no].del?YK_PO_LIST[d.no]:null;
+    if(d&&Object.keys(d.qty||{}).length&&(!dl||!ykPOSame(d,dl.st))&&!confirm('発注書タブに、一覧に保存していない入力（'+(d.no||'')+(d.subject?' '+d.subject:'')+'）があります。\n消えますが、よろしいですか？'))return;
+    var st;
+    if(rec){
+      var pdf=ykPOPdfAtOf(rec);
+      if(!confirm(rec.no+'「'+((rec.st||{}).subject||'')+'」の数量を、今の3期分けの計算の数に入れ替えて発注書タブに開きます。'+(pdf?'\n\n★この発注書はPDFを出力済みです。八木熊様へ送った後なら、数が変わることを先方へ知らせてください。':'')+'\n\n（一覧の内容は、発注書タブで Excel を出すか「💾 一覧に保存」を押すまで変わりません）'))return;
+      st=Object.assign({},JSON.parse(JSON.stringify(rec.st)),{no:rec.no,uid:rec.uid||(rec.st&&rec.st.uid)||ykPOUid(),qty:Object.assign({},pl.qty),pdfAt:pdf});
+    }else st=spnPOSt(pl,p.cfg,p.fy,p.userName);
+    ykPOSaveDraft(st);gpPOSetVendor('YK');
+    p.toast&&p.toast('発注書タブに入れました（'+st.no+'・'+pl.lines.length+'品目）');p.onOpenPO&&p.onOpenPO();
+  }
+  return h('div',{'data-spnpo-box':1,style:{marginTop:10,padding:8,border:'1px solid #BFDBFE',background:'#EFF6FF',borderRadius:6}},
+    h('div',{style:{fontSize:13,fontWeight:800,color:'var(--nv)'}},'📝 期ごとの八木熊の発注書'),
+    h('div',{style:{fontSize:11,color:'var(--g500)',lineHeight:1.7,margin:'2px 0 6px'}},'下の発注数を箱の入数で切り上げて（余りは次の期で使います）、発注書タブに入れます。Excel・PDF・一覧への登録は発注書タブで行います。',
+      p.dirty?h('b',{style:{color:'#975A16'}},'　条件を保存していないため、この画面の中だけの数で作ります。'):null),
+    h('table',{style:{borderCollapse:'collapse',width:'100%',background:'#fff'}},
+      h('thead',null,h('tr',null,['倉庫','期','品目','数量','合計（税込）','一覧にある発注書',''].map(function(t,i){return h('th',{key:i,style:th},t);}))),
+      h('tbody',null,pr.plans.map(function(pl){
+        var key=pl.w+pl.p,rec=spnPOFind(p.fy,pl.w,pl.p),df=rec?spnPODiff(rec,pl):[],np=pl.lines.filter(function(l){return l.price==null;}).length;
+        return [h('tr',{key:key,'data-spnpo-row':key},
+          h('td',{style:td},SPN_PO_WH[pl.w].n),h('td',{style:td},spnPLabel(p.cfg,pl.p,true)),h('td',{style:tdn},pl.lines.length),h('td',{style:tdn},fm(pl.am.qty)),
+          h('td',{style:tdn},'¥'+fm(pl.am.total),np?h('div',{style:{fontSize:9,color:'#B45309'}},'単価未設定 '+np+'件を除く'):null),
+          h('td',{style:td},rec?[h('b',{key:'n'},rec.no),ykPOPdfAtOf(rec)?h('span',{key:'p',style:{marginLeft:4,fontSize:10,color:'#B91C1C'}},'PDF出力済み'):null,
+            df.length?h('button',{key:'d',className:'btn btn-xs btn-ol','data-spnpo-diff':key,style:{marginLeft:6},onClick:function(){open[1](open[0]===key?'':key);}},'計算と違う '+df.length+'品目'):h('span',{key:'s',style:{marginLeft:6,fontSize:10,color:'#166534'}},'計算と同じ')]:'なし'),
+          h('td',{style:Object.assign({},td,{whiteSpace:'nowrap'})},
+            rec?h('button',{className:'btn btn-xs btn-ol','data-spnpo-upd':key,disabled:!pl.lines.length||!df.length,onClick:function(){put(pl,rec);}},rec.no+' の数量を入れ替える')
+              :h('button',{className:'btn btn-xs btn-nv','data-spnpo-new':key,disabled:!pl.lines.length,onClick:function(){put(pl,null);}},'発注書タブに入れる'))),
+          open[0]===key&&rec?h('tr',{key:key+'d'},h('td',{colSpan:7,style:Object.assign({},td,{background:'#FFFBEB'})},
+            df.map(function(x){return h('span',{key:x.row,style:{display:'inline-block',marginRight:14}},x.label+' ',h('b',null,fm(x.a)+' → '+fm(x.b)));}))):null];
+      }))),
+    h('details',{style:{marginTop:6,fontSize:11},'data-spnpo-out':1},h('summary',{style:{cursor:'pointer',fontWeight:700}},'八木熊の発注書に入らない部材（鍵・台湾製・Sα など。別の手配が必要です）'),
+      SPN_PERIOD_WHS.map(function(w){return h('div',{key:w,style:{marginTop:4,lineHeight:1.8}},h('b',null,SPN_PO_WH[w].n+': '),
+        pr.out[w].map(function(o){var i=o.x.i;return [i.line,i.name,i.size,i.color].filter(Boolean).join(' ')+' '+o.ord.map(function(n,j){return n?['①','②','③'][j]+fm(n):'';}).filter(Boolean).join(' ');}).join(' ／ ')||'なし');})));
+}
 /* Excel: 「3期分けの発注数」「案件の期分け」の2枚（spnBuildXlsx の先頭に入れる） */
 function spnPeriodSheets(sheets,st,R,PR,cfg,fy,at){
   var WHN={};WH_IDS.forEach(function(w){WHN[w]=(WH_MAP[w]||{}).n||w;});
@@ -26944,6 +27039,7 @@ function SpringPartsPanel(p){
             onChange:function(e){var v=e.target.value;edit(function(d){d.pdef=Object.assign({},spnPdef(d),{});d.pdef[f[0]]=v;});}}));
         }),
         h('span',{style:{color:'var(--g500)',fontSize:11}},spnPLabel(cfg,1,true)+'・'+spnPLabel(cfg,2,true)+'・'+spnPLabel(cfg,3,true))),
+      h(SpnPOBox,{PR:PR,cfg:cfg,fy:fy,dirty:dirty,userName:p.userName,toast:p.toast,onOpenPO:p.onOpenPO}),/* v20.88 */
       h('div',{className:'scy',style:{maxHeight:'50vh',overflow:'auto',marginTop:8}},
         h('table',{style:{borderCollapse:'collapse',width:'100%'}},
           h('thead',null,
@@ -30501,7 +30597,7 @@ function PartsPage(p){
     /* v19.62: 八木熊様への注文書 */
     subTab[0]==='po'?h(POVendorPanel,{toast:p.toast,userName:p.userName}):null,/* v19.74: 上で発注先を選ぶ（八木熊＝今の画面） */
     /* v19.66: 発注書一覧 */
-    subTab[0]==='polist'?h(POListTabs,{key:'pl'+polistKey[0],toast:p.toast,userName:p.userName,isReadOnly:RO_,onOpen:function(){subTab[1]('po');},onIncoming:function(){showIncoming[1](true);}/* v19.91 */}):null,subTab[0]==='bill'?h(WhbPanel,{userName:p.userName,isReadOnly:RO_,toast:p.toast}):null,subTab[0]==='spn'?h(SpringPartsPanel,{userName:p.userName,toast:p.toast}):null/* v20.60 *//* v19.79: 倉庫・八木熊の請求の照合 *//* v19.74: 八木熊／人工／鍵／チャーター／その他 */
+    subTab[0]==='polist'?h(POListTabs,{key:'pl'+polistKey[0],toast:p.toast,userName:p.userName,isReadOnly:RO_,onOpen:function(){subTab[1]('po');},onIncoming:function(){showIncoming[1](true);}/* v19.91 */}):null,subTab[0]==='bill'?h(WhbPanel,{userName:p.userName,isReadOnly:RO_,toast:p.toast}):null,subTab[0]==='spn'?h(SpringPartsPanel,{userName:p.userName,toast:p.toast,onOpenPO:function(){subTab[1]('po');}}):null/* v20.60 *//* v19.79: 倉庫・八木熊の請求の照合 *//* v19.74: 八木熊／人工／鍵／チャーター／その他 */
     ),
     /* Edit modal */
     editModal[0]?h(Modal,{show:true,title:'在庫編集: '+editModal[0].label+(editModal[0].onlyWh?'（'+((WH_MAP[editModal[0].onlyWh]||{}).n||editModal[0].onlyWh)+'のみ）':''),w:editModal[0].isDoor?700:500,onClose:function(){editModal[1](null);},
