@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<title>【在庫管理システム】春先の必要部材に通常の案件・見込み案件の Excel 出力（v20.94）</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--bg2:#f5f7fa;--tx:#1a1a2e;--tx2:#4a5568;--ac:#1e3a5f;
+  --ok:#276749;--wn:#975a16;--er:#c53030;--bd:#e2e8f0;
+  --wnbg:#fffaf0;--erbg:#fff5f5;--okbg:#f0fff4;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:'Noto Sans JP',system-ui,sans-serif;font-weight:400;
+  font-size:16px;line-height:1.9;
+}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 72px}
+
+/* ===== ヘッダー ===== */
+header{background:var(--ac);color:#fff;padding:36px 0 30px;margin-bottom:34px}
+header .wrap{padding-bottom:0}
+.eyebrow{font-size:12px;letter-spacing:.18em;font-weight:700;opacity:.82;margin:0 0 10px}
+h1{font-size:28px;line-height:1.45;font-weight:900;margin:0 0 14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;opacity:.95}
+.badge{
+  font-family:Inter,'Noto Sans JP',sans-serif;font-weight:800;font-size:14px;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 13px;letter-spacing:.02em;
+}
+
+/* ===== 導入 ===== */
+.lead{font-size:16px;margin:0 0 26px}
+.lead p{margin:0 0 12px}
+.note{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:14px 18px;font-size:14px;color:var(--tx2);margin:0 0 30px;line-height:1.85;
+}
+.note b{color:var(--tx)}
+
+/* ===== 目次 ===== */
+nav.toc{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:18px 22px;margin:0 0 40px;box-shadow:0 4px 16px rgba(0,0,0,.06);
+}
+nav.toc h2{font-size:12px;letter-spacing:.14em;color:var(--ac);font-weight:700;margin:0 0 10px}
+nav.toc ol{margin:0;padding-left:1.35em}
+nav.toc li{font-size:14px;line-height:1.95}
+nav.toc a{color:var(--tx);text-decoration:none;border-bottom:1px solid transparent}
+nav.toc a:hover{color:var(--ac);border-bottom-color:var(--bd)}
+nav.toc .tag{font-size:11px;font-weight:700;color:var(--er);margin-left:6px}
+
+/* ===== セクション ===== */
+h2.sec{
+  font-size:13px;letter-spacing:.14em;font-weight:700;color:var(--ac);
+  margin:44px 0 16px;padding-bottom:9px;border-bottom:2px solid var(--ac);
+}
+.item{
+  border:1px solid var(--bd);border-radius:8px;background:var(--bg);
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:22px 24px;margin:0 0 18px;scroll-margin-top:18px;
+}
+.item.key{border-left:5px solid var(--er)}
+h3{font-size:18px;line-height:1.55;font-weight:700;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h3 .n{
+  font-family:Inter,sans-serif;font-weight:800;font-size:20px;color:var(--ac);
+  min-width:1.4em;
+}
+.pill{
+  font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:4px;
+  padding:2px 8px;line-height:1.7;white-space:nowrap;
+}
+.pill.imp{background:var(--erbg);color:var(--er);border:1px solid #f5c6c0}
+.pill.fix{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.pill.add{background:var(--okbg);color:var(--ok);border:1px solid #b7e4c7}
+.item p{margin:10px 0 0}
+.item ul{margin:10px 0 0;padding-left:1.3em}
+.item li{margin:4px 0}
+.item li::marker{color:var(--ac)}
+.sub{font-size:14px;color:var(--tx2)}
+
+/* 変更前後 */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 4px}
+.ba>div{border:1px solid var(--bd);border-radius:8px;padding:14px 16px;background:var(--bg2);font-size:14px;line-height:1.85}
+.ba .now{background:#f3f7fc;border-color:#c9d9ea}
+.ba h4{font-size:11px;letter-spacing:.1em;font-weight:700;margin:0 0 8px;color:var(--tx2)}
+.ba .now h4{color:var(--ac)}
+.ba .step{margin:0 0 6px}
+.ba .step:last-child{margin-bottom:0}
+.arw{color:var(--ac);font-weight:700}
+
+/* 操作手順 */
+.how{
+  background:var(--bg2);border:1px solid var(--bd);border-left:4px solid var(--ac);
+  border-radius:0 8px 8px 0;padding:12px 16px;margin:14px 0 0;font-size:14px;line-height:1.85;
+}
+.how b{color:var(--ac);font-size:11px;letter-spacing:.1em;display:block;margin-bottom:3px}
+kbd{
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;
+  background:#fff;border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:1px 7px;white-space:nowrap;
+}
+.warnbox{
+  background:var(--wnbg);border:1px solid #f0d9a8;border-radius:8px;
+  padding:12px 16px;margin:14px 0 0;font-size:14px;color:#6b3f0a;line-height:1.85;
+}
+.ex{
+  background:var(--bg2);border:1px solid var(--bd);border-radius:8px;
+  padding:12px 16px;margin:12px 0 0;font-size:14px;line-height:1.9;
+}
+.ex .lbl{font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--tx2);display:block;margin-bottom:4px}
+.ex s{color:#94a3b8;text-decoration-thickness:1px}
+.ex strong{color:var(--ac)}
+
+/* ===== フッター ===== */
+.foot{
+  margin-top:48px;padding-top:24px;border-top:1px solid var(--bd);
+  font-size:14px;color:var(--tx2);line-height:1.9;
+}
+.foot a{color:var(--ac)}
+details.chat{
+  margin-top:28px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2);
+}
+details.chat summary{
+  cursor:pointer;padding:12px 18px;font-size:13px;font-weight:700;color:var(--ac);list-style:none;
+}
+details.chat summary::-webkit-details-marker{display:none}
+details.chat summary::before{content:'▶ ';font-size:10px}
+details.chat[open] summary::before{content:'▼ '}
+details.chat .body{padding:0 18px 18px}
+details.chat textarea{
+  width:100%;height:230px;font-family:'Noto Sans JP',sans-serif;font-size:13px;line-height:1.85;
+  border:1px solid var(--bd);border-radius:6px;padding:12px;background:#fff;color:var(--tx);resize:vertical;
+}
+.copy{
+  margin-top:10px;font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:700;
+  background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 18px;cursor:pointer;
+}
+.copy:hover{background:#2a4f7a}
+
+@media (max-width:640px){
+  body{font-size:15px}
+  header{padding:28px 0 24px}
+  h1{font-size:22px}
+  h3{font-size:16px}
+  .item{padding:18px 16px}
+  .ba{grid-template-columns:1fr}
+  nav.toc{padding:16px 18px}
+}
+@media print{
+  header{background:#fff;color:var(--tx);border-bottom:2px solid var(--ac)}
+  .badge{border-color:var(--bd);background:var(--bg2);color:var(--ac)}
+  .item{box-shadow:none;break-inside:avoid}
+  nav.toc,details.chat{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="eyebrow">LEC 在庫管理・見積システム</p>
+    <h1>春先の必要部材に通常の案件を足せるように<br>見込み案件の一覧を Excel に出せるようになりました</h1>
+    <div class="meta">
+      <span class="badge">v20.94</span>
+      <span>2026年12月25日 更新</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="lead">
+    <p>各位</p>
+    <p>在庫管理システムを更新しました（12月25日の更新分 v20.93〜v20.94）。</p>
+    <p>春先の発注数（全量の発注書）を扱う方は<b>1番〜3番</b>、春先の見込み案件を扱う方は<b>4番</b>をご確認ください。</p>
+  </div>
+
+  <p class="note">
+    画面右上のバージョン表示が <b>v20.94</b> になっていない場合は、ページを再読み込み（F5）してください。<br>
+    <b>開いたままの画面も、必ず一度再読み込みしてください。</b><br>
+    システムはこちら → <a href="./" style="color:var(--ac)">在庫管理システムを開く</a>
+  </p>
+
+  <nav class="toc">
+    <h2>もくじ</h2>
+    <ol>
+      <li><a href="#s1">春先の必要部材に、通常の案件管理の案件を足せます</a><span class="tag">重要</span></li>
+      <li><a href="#s2">発注しない部材を決められます（「発注不要」）</a></li>
+      <li><a href="#s3">全量の金額が変わったときに確かめること</a></li>
+      <li><a href="#s4">見込み案件の一覧を Excel に出せます</a></li>
+    </ol>
+  </nav>
+
+  <!-- ============ 春先の必要部材 ============ -->
+  <h2 class="sec">春先の必要部材（全量の発注書）</h2>
+
+  <section class="item key" id="s1">
+    <h3><span class="n">1</span><span>春先の必要部材に、通常の案件管理の案件を足せます<span class="pill imp" style="margin-left:8px">重要</span></span></h3>
+    <p>2月〜4月に納品する案件でも、<b>通常の案件管理</b>で登録したものは、これまで「🌸 春先の必要部材」の計算に入りませんでした。</p>
+    <p>案件番号を登録すると、春先の案件と同じように必要部材・3期分け・全量の発注書・Excel の数に入ります。</p>
+    <div class="how"><b>操作</b><kbd>部材在庫一覧</kbd> → <kbd>🌸 春先の必要部材</kbd> → <kbd>⚙ 条件と変更履歴</kbd> → 「集計に入れる通常の案件」に案件番号を入れて <kbd>＋ 追加</kbd> → <kbd>💾 条件を保存</kbd></div>
+    <ul>
+      <li>案件は<b>春先の案件管理にコピーしません</b>。通常の案件管理にある今の中身を数えるので、通常の案件を直すと計算にも反映されます。</li>
+      <li>通常の在庫で仮押さえしている分・出荷済みの分は、二重に数えないようにしています。</li>
+      <li>集計に入っている通常の案件は、画面の「集計した案件」の下に青字で出ます。番号が見つからない案件は赤字で出ます。</li>
+      <li>依頼のあった通常の案件5件は、すでに登録してあります。</li>
+    </ul>
+    <div class="warnbox">条件を変えられるのは、<b>事務の岩上さん・管理者</b>です。</div>
+  </section>
+
+  <section class="item" id="s2">
+    <h3><span class="n">2</span><span>発注しない部材を決められます（「発注不要」）<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>決めた部材は、必要数はこれまでどおり出し、<b>発注数は「発注不要」</b>になります。必要部材の表・3期分け・全量の発注書・Excel のすべてが対象です。</p>
+    <div class="ex">
+      <span class="lbl">いま「発注不要」にしている部材</span>
+      SS・3S共通レール（サイド・バック）／SS棚板グレー／トップジョイント（葉っぱ・クローバー）／アンカー穴キャップ（ブラック）／SSα扉 パステルブラウン
+    </div>
+    <div class="how"><b>操作</b><kbd>⚙ 条件と変更履歴</kbd> → 「発注しない部材」の <kbd>＋ 部材を追加…</kbd> で選ぶ（やめるときは <kbd>外す</kbd>）→ <kbd>💾 条件を保存</kbd></div>
+  </section>
+
+  <section class="item" id="s3">
+    <h3><span class="n">3</span><span>全量の金額が変わったときに確かめること<span class="pill fix" style="margin-left:8px">注意</span></span></h3>
+    <p>全量の発注書の金額は、<b>開いた時点の案件</b>で計算します。新しく案件が登録されると、金額も変わります。</p>
+    <ul>
+      <li><b>別案の見積</b>（同じ学校の台数違いの案など）は、最初は全部の案が数に入っています。使わない案は <kbd>🔗 別案の案件</kbd> でチェックを外し、<kbd>💾 条件を保存</kbd> を押してください。</li>
+      <li>社長確認資料などの PDF は、案件と条件が決まってから <kbd>🔄 最新を読み込む</kbd> を押して出し直してください。</li>
+    </ul>
+  </section>
+
+  <!-- ============ 見込み案件 ============ -->
+  <h2 class="sec">春先の見込み案件</h2>
+
+  <section class="item" id="s4">
+    <h3><span class="n">4</span><span>見込み案件の一覧を Excel に出せます<span class="pill add" style="margin-left:8px">追加</span></span></h3>
+    <p>以前 Excel で作っていた「<b>未確定案件一覧</b>」と同じ形で、見込み案件を Excel に出せるようになりました。</p>
+    <div class="how"><b>操作</b>春先モードの <kbd>案件管理</kbd> → <kbd>📋 見込み案件</kbd> → <kbd>📥 Excelに出力（見込み）</kbd></div>
+    <ul>
+      <li>出すのは、状態が<b>「見込み」</b>の案件だけです（受注・失注は出ません）。</li>
+      <li>横に見込み案件が1件1列で並び、見出しは No・案件名・納品予定・補足事項・錠前・倉庫です。</li>
+      <li>縦は部材ごとで、左に必要数の合計と箱数（入数で割った数）、いちばん下に小計が出ます。</li>
+      <li>見るだけの方も出力できます。</li>
+    </ul>
+    <div class="warnbox">見込み案件は、本物の春先の案件とは別に持っています。<b>削除しても春先の案件管理には影響しません</b>（「🌸 春先の必要部材」で「見込み案件を含める」にしたときの数からは外れます）。削除は元に戻せないので、記録を残したいときは <kbd>❌ 失注</kbd> にしてください。</div>
+  </section>
+
+  <div class="foot">
+    <p>数がおかしい・画面が出ないときは、<b>案件番号と、画面のどこで何をしたか</b>を添えてご連絡ください。</p>
+  </div>
+
+  <details class="chat">
+    <summary>チャットで送る用の短縮版（コピーできます）</summary>
+    <div class="body">
+      <textarea id="short" readonly>【在庫管理システム更新 v20.93〜v20.94】
+・★「🌸 春先の必要部材」に、通常の案件管理の案件を足せるようになりました（⚙ 条件と変更履歴 →「集計に入れる通常の案件」）。コピーはせず、今の中身を数えます。仮押さえ・出荷済みの分は二重に数えません
+・「発注しない部材」を決められます。必要数は出し、発注数は「発注不要」になります（今はSSレール・SS棚板グレー・トップジョイント・アンカー穴キャップ黒・SSα扉ブラウン）
+・全量の金額は開いた時点の案件で計算します。別案は最初は全部入るので、使わない案は「🔗 別案の案件」で外してください
+・春先の「📋 見込み案件」に「📥 Excelに出力（見込み）」を追加。以前の「未確定案件一覧」と同じ形で、見込みの案件だけ出ます
+・見込み案件を削除しても春先の案件管理には影響しません（元に戻せないので、残したいときは「失注」に）
+詳しくはこちら：https://shoohey.github.io/lec-inventory/oshirase-20261225.html
+画面右上が v20.94 になっていなければ再読み込み（F5）してください。</textarea>
+      <button class="copy" id="cp" type="button">この内容をコピー</button>
+    </div>
+  </details>
+
+</div>
+<script>
+document.getElementById('cp').addEventListener('click',function(){
+  var t=document.getElementById('short'),b=this;
+  t.select();t.setSelectionRange(0,99999);
+  var done=function(){b.textContent='コピーしました';setTimeout(function(){b.textContent='この内容をコピー';},1800);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(done,function(){try{document.execCommand('copy');done();}catch(e){}});
+  }else{try{document.execCommand('copy');done();}catch(e){}}
+});
+</script>
+
+</body>
+</html>
