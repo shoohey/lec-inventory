@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.95（全量の発注書 全倉庫は注文分・予備分）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.96（全量の発注書 全倉庫の番号 YK-2027-001・002）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -13278,9 +13278,9 @@ var HELP_QA=[
   {id:'spring-perm',cat:'spring',tab:'orders',ver:'v20.81',q:'春先モードで編集できない（🔒 閲覧のみになる）',kw:['春先','編集できない','閲覧のみ','権限','尼高','関西','ロック'],
     steps:['ヘッダーの「✏ 編集できる倉庫」で、自分が編集できる倉庫を確かめる（尼高・関西＝片岡さん優先、それ以外＝岩上さん・高山さん優先）','「案件管理」の「🌸 倉庫」の切り替えを、自分が編集できる倉庫（「🏭 尼高・関西」または「それ以外（混在を含む）」。✏ が付いている方）にする','そのあと操作する'],
     warn:'尼高・関西の倉庫だけを使う案件・在庫は、片岡さんがログインしている間は片岡さんだけが編集できます。尼高・関西と他の倉庫が混ざった案件（例: 尼高＋本社）は、片岡さん・岩上さん・高山さんの全員が編集できます。倉庫の切り替えが「すべて」のままだと両方の権限が要るため、閲覧のみになることがあります。',rel:['trouble-readonly']},
-  {id:'spring-po-all',cat:'spring',tab:'parts',ver:'v20.95',q:'春先の全量の発注書（全倉庫の注文分・予備分）を八木熊様に出したい',kw:['春先','全量','発注書','注文書','全倉庫','注文分','予備分','予備以外','予備','発注番号','納品希望日','八木熊'],
-    steps:['「部材在庫一覧」→「🌸 春先の必要部材」を開き、「📝 全量の八木熊の発注書（予備以外／予備）」を見る','「全倉庫」の「予備以外」（件名「注文分」）・「予備」（件名「予備分」）の行で「発注書タブに入れる」を押す','発注書タブで発注書番号（YK-…）・件名・納品希望日を確かめ、Excel・PDF を出す（一覧に登録されます）'],
-    tip:'件名は「2027年春先_全倉庫_注文分」「2027年春先_全倉庫_予備分」、納品希望日は「2027年2月、3月　※別途、ご提示致します。」が入ります。「🖨 全倉庫の3枚まとめて印刷（確認用）」は番号なしの確認用です。「全部」と倉庫ごとの発注書は今まで通りです。',
+  {id:'spring-po-all',cat:'spring',tab:'parts',ver:'v20.96',q:'春先の全量の発注書（全倉庫の注文分・予備分）を八木熊様に出したい',kw:['春先','全量','発注書','注文書','全倉庫','注文分','予備分','予備以外','予備','発注番号','納品希望日','八木熊'],
+    steps:['「部材在庫一覧」→「🌸 春先の必要部材」を開き、「📝 全量の八木熊の発注書（予備以外／予備）」を見る','「全倉庫」の「予備以外」（件名「注文分」）・「予備」（件名「予備分」）の行で「発注書タブに入れる」を押す','発注書タブで発注書番号（注文分 YK-2027-001・予備分 YK-2027-002）・件名・納品希望日を確かめ、Excel・PDF を出す（一覧に登録されます）'],
+    tip:'件名は「2027年春先_全倉庫_注文分」「2027年春先_全倉庫_予備分」、納品希望日は「2027年2月、3月　※別途、ご提示致します。」が入ります。「🖨 全倉庫の3枚まとめて印刷（確認用）」でも、注文分・予備分の右上には同じ番号が出ます（全部は番号なしの確認用）。「全部」と倉庫ごとの発注書は今まで通りです。',
     warn:'一覧に同じ発注書があるときは「○○ の数量を入れ替える」を使ってください（新しい番号で作ると二重発注になります）。',rel:['spring-parts-inc']},
   {id:'spring-parts-inc',cat:'spring',tab:'parts',ver:'v20.93',q:'春先の必要部材（全量の発注書）に通常の案件を入れたい／発注しない部材を外したい',kw:['春先','必要部材','全量','発注書','通常の案件','足す','入れる','発注不要','除外','外す','社長確認'],
     steps:['「部材在庫一覧」→「🌸 春先の必要部材」を開き、「⚙ 条件と変更履歴」を押す','通常の案件を入れるときは「集計に入れる通常の案件」に案件番号（例: QT-2026-396）を入れて「＋ 追加」','発注しない部材は「発注しない部材」の「＋ 部材を追加…」で選ぶ（やめるときは「外す」）','「💾 条件を保存」を押す','全量の発注書・3期分け・Excel は保存した条件で出し直す'],
@@ -22866,7 +22866,7 @@ function YkPOPanel(p){
     /* v20.21: 付け替えた番号（movedTo）の下書きは新しい番号へ */
     if(d.no&&YK_PO_LIST[d.no]&&YK_PO_LIST[d.no].movedTo){var mv=YK_PO_LIST[d.no].movedTo;d=Object.assign({},d,{no:mv,uid:(YK_PO_LIST[mv]&&YK_PO_LIST[mv].uid)||d.uid});}
     /* v20.21: 一覧に登録されていない番号の下書き（以前のトレーニングで進んだ番号など）は、一覧から数えた次の番号に振り直す */
-    if(d.no&&!(YK_PO_LIST[d.no]&&!YK_PO_LIST[d.no].del)&&!d.pdfAt){var nx=ykPONextNo(d.no);if(nx!==d.no)d=Object.assign({},d,{no:nx,uid:ykPOUid()});}
+    if(d.no&&!(YK_PO_LIST[d.no]&&!YK_PO_LIST[d.no].del)&&!d.pdfAt&&ykPOReservedNos().indexOf(d.no)<0){var nx=ykPONextNo(d.no);if(nx!==d.no)d=Object.assign({},d,{no:nx,uid:ykPOUid()});}
     var nm=String(p.userName||'').split('/').pop().trim();
     /* v19.69: 発注書番号。下書きに無ければ次の番号。一覧から開いた発注書は、その発注日のまま */
     init.current={no:d.no||ykPONextNo(null),uid:d.uid||ykPOUid(),date:(d.no&&d.date)?d.date:ykPOYmd(),subject:d.subject||'',dest:ykPODestFix(d.dest)||YK_PO_DEST_DEFAULT,
@@ -23116,6 +23116,8 @@ function ykPONextNo(except,list){
   var pre='YK-'+new Date().getFullYear()+'-',mx=0,L=list||YK_PO_LIST||{};
   /* v20.21: movedTo＝別の番号へ付け替えた記録（トレーニングで進んだ番号の訂正）。欠番として数えない */
   Object.keys(L).forEach(function(k){if(k===except||k.indexOf(pre)!==0||(L[k]&&L[k].movedTo))return;var t=k.slice(pre.length);if(!/^\d+$/.test(t))return;var n=+t;if(n>mx)mx=n;});
+  /* v20.96: 春先の全量の発注書（全倉庫）に決めた番号は、ほかの発注書に使わない */
+  ykPOReservedNos().forEach(function(k){if(k.indexOf(pre)===0){var n=+k.slice(pre.length);if(n>mx)mx=n;}});
   return pre+String(mx+1).padStart(3,'0');
 }
 /* 画面の内容のうち一覧に残す部分（比べるときにも使う） */
@@ -25737,6 +25739,12 @@ var SPN_PO_MARK='（システム計算）';
    納品希望日「2027年2月、3月　※別途、ご提示致します。」。番号は今まで通り「発注書タブに入れる」で付ける。全部・倉庫ごとの発注書は変えない */
 var SPN_PO_ALL_NAME={n:'注文分',s:'予備分'},SPN_PO_ALL_RE=/年春先_全倉庫_(注文分|予備分)/;
 function spnPOIsSys(r){var t=String((r&&r.st&&r.st.subject)||'');return t.indexOf(SPN_PO_MARK)>=0||SPN_PO_ALL_RE.test(t.replace(/\s/g,''));}
+/* v20.96（依頼書 2026-12-25_170750「注文書の右上の確認用のところに注文番号を。今入っているのと区別するために YK-2027-001：全倉庫_注文分／YK-2027-002：全倉庫_予備分」）:
+   全倉庫の注文分・予備分は決まった番号。まとめて印刷（確認用）の右上にも「発注書No.」で出し、「発注書タブに入れる」もこの番号（一覧に同じ番号が既にあれば次の番号）。
+   この番号は ykPONextNo でほかの発注書に使わない */
+var SPN_PO_ALL_NO={'2027':{n:'YK-2027-001',s:'YK-2027-002'}};
+function spnPOAllNo(fy,w,p){var t=w==='all'&&SPN_PO_ALL_NO[fy];return (t&&t[p])||'';}
+function ykPOReservedNos(){var o=[];if(typeof SPN_PO_ALL_NO==='undefined')return o;Object.keys(SPN_PO_ALL_NO).forEach(function(y){Object.keys(SPN_PO_ALL_NO[y]).forEach(function(k){o.push(SPN_PO_ALL_NO[y][k]);});});return o;}
 function spnPOAllWant(fy){return fy+'年2月、3月　※別途、ご提示致します。';}
 function spnPOSubject(cfg,fy,w,p){
   if(w==='all'&&SPN_PO_ALL_NAME[p])return fy+'年春先_全倉庫_'+SPN_PO_ALL_NAME[p];
@@ -25777,7 +25785,8 @@ function spnPOPlans(PR,cfg,fy,whs,kinds){
   return {plans:plans,out:out};
 }
 function spnPOSt(pl,cfg,fy,userName){
-  return {no:ykPONextNo(null),uid:ykPOUid(),date:ykPOYmd(),subject:spnPOSubject(cfg,fy,pl.w,pl.p),dest:pl.w==='all'?'全倉庫の合計（納品場所は倉庫ごとの発注書のとおり）':YK_PO_DESTS.filter(function(d){return SPN_PO_WH[pl.w].re.test(d);})[0]||'',
+  var fx=spnPOAllNo(fy,pl.w,pl.p);
+  return {no:fx&&!YK_PO_LIST[fx]?fx:ykPONextNo(null),uid:ykPOUid(),date:ykPOYmd(),subject:spnPOSubject(cfg,fy,pl.w,pl.p),dest:pl.w==='all'?'全倉庫の合計（納品場所は倉庫ごとの発注書のとおり）':YK_PO_DESTS.filter(function(d){return SPN_PO_WH[pl.w].re.test(d);})[0]||'',
     want:pl.w==='all'&&SPN_PO_ALL_NAME[pl.p]?spnPOAllWant(fy):SPN_PO_KIND[pl.p]?'':fy+'/'+spnPdef(cfg)['in'+pl.p],staff:String(userName||'').split('/').pop().trim(),memo:SPN_PO_KIND[pl.p]?'春先 全量の'+(pl.w==='all'?'全倉庫合計・':'')+(pl.p==='s'&&pl.w==='honsha'?'予備（在庫目標）':SPN_PO_KIND[pl.p]):'学校納品 '+spnPLabel(cfg,pl.p).slice(1)+(pl.p===1?'　＋予備':''),qty:Object.assign({},pl.qty),edit:{},extra:[],hideEmpty:true,pdfAt:''};
 }
 /* 一覧の発注書の数量と計算の数量の違い [{label,a:一覧,b:計算}] */
@@ -25792,7 +25801,8 @@ function spnPOBadge(r){var y=spnPOIsSys(r);return h('span',{key:'b','data-spnpo-
 function spnPOBatchHTML(plans,cfg,fy,userName){
   var L=plans.filter(function(pl){return pl.lines.length;});
   var html=mergePrintHTML(L.map(function(pl){
-    return ykPOHTML(Object.assign(spnPOSt(pl,cfg,fy,userName),{no:''})).replace('<div class="dt">','<div class="dt"><b>確認用</b>（発注書番号なし）<br>');
+    var fx=spnPOAllNo(fy,pl.w,pl.p);/* v20.96 */
+    return fx?ykPOHTML(Object.assign(spnPOSt(pl,cfg,fy,userName),{no:fx})):ykPOHTML(Object.assign(spnPOSt(pl,cfg,fy,userName),{no:''})).replace('<div class="dt">','<div class="dt"><b>確認用</b>（発注書番号なし）<br>');
   }));
   if(!html)return '';
   html=html.replace(/<title>[^<]*<\/title>/,'<title>八木熊様注文書_確認用_'+fy+'年春先_'+L.length+'枚_'+ykPOYmd().replace(/-/g,'')+'</title>');
@@ -25838,7 +25848,7 @@ function SpnPOBox(p){
   }
   return h('div',{'data-spnpo-box':full?'full':1,style:{marginTop:10,padding:8,border:'1px solid #BFDBFE',background:'#EFF6FF',borderRadius:6}},
     h('div',{style:{fontSize:13,fontWeight:800,color:'var(--nv)'}},full?'📝 全量の八木熊の発注書（予備以外／予備）':'📝 期ごとの八木熊の発注書'),
-    h('div',{style:{fontSize:11,color:'var(--g500)',lineHeight:1.7,margin:'2px 0 6px'}},full?'期に分けない全部の発注数を、倉庫ごとに「予備以外」（案件で使う分）と「予備」の2枚に分けます。空き在庫と本社から回す数は「予備以外」に先に充てます。箱の入数で切り上げた余りは予備から引きます。本社の予備は在庫目標の分です。納品希望日は空欄なので、発注書タブで入れてください。「全倉庫」は倉庫ごとの発注書の合計です。全倉庫の「予備以外」「予備」は、件名「'+p.fy+'年春先_全倉庫_注文分／予備分」・納品希望日「'+spnPOAllWant(p.fy)+'」で作ります（発注書番号は「発注書タブに入れる」で付きます）。':'下の発注数を箱の入数で切り上げて（余りは次の期で使います）、発注書タブに入れます。','Excel・PDF・一覧への登録は発注書タブで行います。',
+    h('div',{style:{fontSize:11,color:'var(--g500)',lineHeight:1.7,margin:'2px 0 6px'}},full?'期に分けない全部の発注数を、倉庫ごとに「予備以外」（案件で使う分）と「予備」の2枚に分けます。空き在庫と本社から回す数は「予備以外」に先に充てます。箱の入数で切り上げた余りは予備から引きます。本社の予備は在庫目標の分です。納品希望日は空欄なので、発注書タブで入れてください。「全倉庫」は倉庫ごとの発注書の合計です。全倉庫の「予備以外」「予備」は、件名「'+p.fy+'年春先_全倉庫_注文分／予備分」・納品希望日「'+spnPOAllWant(p.fy)+'」で作ります（発注書番号は'+(SPN_PO_ALL_NO[p.fy]?' '+SPN_PO_ALL_NO[p.fy].n+'（注文分）・'+SPN_PO_ALL_NO[p.fy].s+'（予備分）。まとめて印刷の右上にも出ます':'「発注書タブに入れる」で付きます')+'）。':'下の発注数を箱の入数で切り上げて（余りは次の期で使います）、発注書タブに入れます。','Excel・PDF・一覧への登録は発注書タブで行います。',
       p.dirty?h('b',{style:{color:'#975A16'}},'　条件を保存していないため、この画面の中だけの数で作ります。'):null),
     h('table',{style:{borderCollapse:'collapse',width:'100%',background:'#fff'}},
       h('caption',{style:{captionSide:'top',textAlign:'left',background:'#EFF6FF',paddingBottom:6}},
@@ -25849,7 +25859,7 @@ function SpnPOBox(p){
       h('tbody',null,allP.concat(pr.plans).map(function(pl){
         var key=pl.w+pl.p,ovl=spnPOOverlap(p.fy,pl.w,pl.p),all=spnPOFindAll(p.fy,pl.w,pl.p),rec=all[0]||null,df=rec?spnPODiff(rec,pl):[],np=pl.lines.filter(function(l){return l.price==null;}).length;
         return [h('tr',{key:key,'data-spnpo-row':key,style:pl.w==='all'?{background:'#F0FDF4',fontWeight:700}:undefined},
-          h('td',{style:td},SPN_PO_WH[pl.w].n),h('td',{style:td},spnPOKLabel(p.cfg,pl.p,true)+(pl.w==='honsha'&&pl.p==='s'?'（在庫目標）':pl.p==='a'?'（予備以外＋予備）':pl.w==='all'?'（件名「'+SPN_PO_ALL_NAME[pl.p]+'」）':'')),h('td',{style:tdn},pl.lines.length),h('td',{style:tdn},fm(pl.am.qty)),
+          h('td',{style:td},SPN_PO_WH[pl.w].n),h('td',{style:td},spnPOKLabel(p.cfg,pl.p,true)+(pl.w==='honsha'&&pl.p==='s'?'（在庫目標）':pl.p==='a'?'（予備以外＋予備）':pl.w==='all'?'（件名「'+SPN_PO_ALL_NAME[pl.p]+'」'+(spnPOAllNo(p.fy,pl.w,pl.p)?'・'+spnPOAllNo(p.fy,pl.w,pl.p):'')+'）':'')),h('td',{style:tdn},pl.lines.length),h('td',{style:tdn},fm(pl.am.qty)),
           h('td',{style:tdn},'¥'+fm(pl.am.total),np?h('div',{style:{fontSize:9,color:'#B45309'}},'単価未設定 '+np+'件を除く'):null),
           h('td',{style:td},rec?[h('b',{key:'n'},rec.no),spnPOBadge(rec),ykPOPdfAtOf(rec)?h('span',{key:'p',style:{marginLeft:4,fontSize:10,color:'#B91C1C'}},'PDF出力済み'):null,
             df.length?h('button',{key:'d',className:'btn btn-xs btn-ol','data-spnpo-diff':key,style:{marginLeft:6},onClick:function(){open[1](open[0]===key?'':key);}},'計算と違う '+df.length+'品目'):h('span',{key:'s',style:{marginLeft:6,fontSize:10,color:'#166534'}},'計算と同じ'),all.length>1?h('div',{key:'o',style:{fontSize:10,color:'#B91C1C',marginTop:2}},'⚠ 同じ期の発注書がほかにもあります: ',all.slice(1).map(function(r){return h('span',{key:r.no,style:{marginRight:6}},r.no,spnPOBadge(r));})):null]:'なし',ovl.length?h('div',{'data-spnpo-ovl':key,style:{fontSize:10,color:'#B91C1C',marginTop:2}},'⚠ 分け方の違う発注書あり（両方送ると二重発注）: '+ovl.map(function(r){return r.no;}).join('・')):null),
