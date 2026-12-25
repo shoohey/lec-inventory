@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.92（春先の発注書のまとめて印刷の文字を大きく・複数ページ）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.93（春先の必要部材に通常の案件を足す・発注不要の部材）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -13278,6 +13278,10 @@ var HELP_QA=[
   {id:'spring-perm',cat:'spring',tab:'orders',ver:'v20.81',q:'春先モードで編集できない（🔒 閲覧のみになる）',kw:['春先','編集できない','閲覧のみ','権限','尼高','関西','ロック'],
     steps:['ヘッダーの「✏ 編集できる倉庫」で、自分が編集できる倉庫を確かめる（尼高・関西＝片岡さん優先、それ以外＝岩上さん・高山さん優先）','「案件管理」の「🌸 倉庫」の切り替えを、自分が編集できる倉庫（「🏭 尼高・関西」または「それ以外（混在を含む）」。✏ が付いている方）にする','そのあと操作する'],
     warn:'尼高・関西の倉庫だけを使う案件・在庫は、片岡さんがログインしている間は片岡さんだけが編集できます。尼高・関西と他の倉庫が混ざった案件（例: 尼高＋本社）は、片岡さん・岩上さん・高山さんの全員が編集できます。倉庫の切り替えが「すべて」のままだと両方の権限が要るため、閲覧のみになることがあります。',rel:['trouble-readonly']},
+  {id:'spring-parts-inc',cat:'spring',tab:'parts',ver:'v20.93',q:'春先の必要部材（全量の発注書）に通常の案件を入れたい／発注しない部材を外したい',kw:['春先','必要部材','全量','発注書','通常の案件','足す','入れる','発注不要','除外','外す','社長確認'],
+    steps:['「部材在庫一覧」→「🌸 春先の必要部材」を開き、「⚙ 条件と変更履歴」を押す','通常の案件を入れるときは「集計に入れる通常の案件」に案件番号（例: QT-2026-396）を入れて「＋ 追加」','発注しない部材は「発注しない部材」の「＋ 部材を追加…」で選ぶ（やめるときは「外す」）','「💾 条件を保存」を押す','全量の発注書・3期分け・Excel は保存した条件で出し直す'],
+    tip:'通常の案件はコピーせず、通常の案件管理の今の中身を数えます（通常の案件を直すと集計にも反映）。通常の在庫で仮押さえ・出荷済みの分は空き在庫に足し戻すので、二重には数えません。発注しない部材は必要数だけ出し、発注数は「発注不要」になります。',
+    warn:'条件を変えられるのは 事務/岩上さん・管理者です。春先の案件を集計から外すときは、同じ画面の「集計から外す案件」のチェックを使います。',rel:[]},
   {id:'spring-work',cat:'spring',tab:'orders',ver:'v20.12',q:'春先で設置作業の作業員（当社・外注の人工）を割り振りたい／作業カレンダーで見たい',kw:['作業員','作業','割り振り','カレンダー','設置','人工','外注','シフト','予定','ダブルブッキング','作業登録','誰が','いつ'],
     steps:['春先の「案件管理」で、案件の行の「👷 作業登録」（案件詳細の「👷 作業登録」でも可）を押す','作業日と時間（1日／午前／午後／時刻指定）を選ぶ','当社の作業員（ユーザー管理のアカウントの人）を押して選ぶ','外注は「＋ 業者を追加」で人工の業者と人数を入れる。人工の発注書が出ていれば「発注書」の欄で選んでひも付ける（作業日が同じ発注書には ★ が付きます）','数日かかる設置は「＋ 別の日を追加」で日ごとに入れて「💾 保存」','一覧は失注タブの並びの右端「📅 作業カレンダー」で見る（全案件／本社／関西・月／週（人別）の切り替え・作業員や業者で絞り込み・🖨 印刷）'],
     tip:'カレンダーの予定には作業登録のメモ（📝）も出ます。本社／関西は案件タブと同じ担当拠点で分けます（倉庫ではありません）。予定を押すと作業登録の画面が開いて直せます。下に業者別の延べ人数と、発注書のひも付けの有無が出ます。同じ人が同じ時間帯に2件入っていると ⚠ が付きます（保存の前にも確認が出ます）。',
@@ -25929,8 +25933,17 @@ var SPN_HIST_SEED=[
   {at:'2026-12-08',by:'（これまでの経緯）',txt:'本社の在庫目標に追加: 棚板ブラック(SML) 32枚、子部材の予備箱分（上下ジョイント SML 2400・SS 600／サイドジョイント SML 600／サイドレール SML 1600／バックレール SML 800／ジョイントネジ SML 2000・SS 500／目隠しネジ(グレー) 5000／ドアポケット 108）。'},
   {at:'2026-12-08',by:'（これまでの経緯）',txt:'システム（v20.60）に組み込み。以後の条件の変更はこの履歴に残る。'}
 ];
+/* ===== v20.93（依頼書 2026-12-25_104351「八木熊発注書の全量（社長確認資料）に案件を追加・発注不要の部材を除外」）=====
+   ① 集計に入れる通常の案件（incNormal[年度]）: 通常の案件管理の案件を★コピーせず、その時点の中身を読んで春先の案件と同じに数える
+   　（ユーザー回答「コピーせず集計だけに足す」）。通常側で仮押さえ・出荷済みの分は空き在庫に足し戻して二重に数えない（spnOrderItems の back）。
+   ② 発注しない部材（noOrder: 部材のキー）: 必要数は出すが、発注数は出さない（「発注不要」）。必要部材の表・3期分け・全量の発注書・Excel のすべて
+   　（ユーザー回答「春先の発注数すべて」「トップジョイントは葉っぱ・クローバーの両方」）。
+   どちらも ⚙ 条件で変えられる。保存していないときは下の既定値。 */
+var SPN_INC_NORMAL_DEF={'2027':['QT-2026-396','QT-2026-509','QT-2026-308','QT-2026-423','QT-2026-397']};
+var SPN_NO_ORDER_DEF=['P|jp2|railSideSS||','P|jp2|railBackSS||','P|jp2|shelf|ss|','P|jp2|topJoint||','P|jp2|topJointLeaf||','P|jp2|anchorCap|bk|','D|jp2|door|SSA|pbr'];
 function spnCfgDefault(){
   var o={params:{},extra:Object.assign({},SPN_EXTRA_DEF),exclude:{'2027':['QT-2027-S165','QT-2027-S168']},hist:SPN_HIST_SEED.slice(),
+    incNormal:JSON.parse(JSON.stringify(SPN_INC_NORMAL_DEF)),noOrder:SPN_NO_ORDER_DEF.slice(),/* v20.93 */
     periods:JSON.parse(JSON.stringify(typeof SPN_PERIOD_SEED!=='undefined'?SPN_PERIOD_SEED:{})),pdef:Object.assign({},typeof SPN_PDEF_DEF!=='undefined'?SPN_PDEF_DEF:{})};/* v20.76: 3期分け */
   SPN_PARAMS.forEach(function(x){o.params[x[0]]=x[2];});
   return o;
@@ -25944,6 +25957,8 @@ function spnCfgNorm(d){
   if(Array.isArray(d.hist))o.hist=d.hist.slice();
   if(d.periods&&typeof d.periods==='object')Object.keys(d.periods).forEach(function(y){o.periods[y]=Object.assign({},o.periods[y]||{},d.periods[y]||{});});/* v20.76 */
   if(d.pdef&&typeof d.pdef==='object')o.pdef=Object.assign({},o.pdef,d.pdef);
+  if(d.incNormal&&typeof d.incNormal==='object')Object.keys(d.incNormal).forEach(function(y){if(Array.isArray(d.incNormal[y]))o.incNormal[y]=d.incNormal[y].slice();});/* v20.93 */
+  if(Array.isArray(d.noOrder))o.noOrder=d.noOrder.slice();
   return o;
 }
 function spnCfgLoad(cb){
@@ -25960,7 +25975,7 @@ function spnCfgSave(next,histAdd,by,cb){
   function merge(cur){
     var hs=(cur&&Array.isArray(cur.hist)?cur.hist:SPN_CFG.hist).concat(histAdd||[]),seen={},hh=[];
     hs.forEach(function(x){var k=x.at+'|'+x.by+'|'+x.txt;if(!seen[k]){seen[k]=1;hh.push(x);}});
-    return {params:next.params,extra:next.extra,exclude:next.exclude,hist:hh,periods:next.periods||{},pdef:next.pdef||{}};/* v20.76 */
+    return {params:next.params,extra:next.extra,exclude:next.exclude,hist:hh,periods:next.periods||{},pdef:next.pdef||{},incNormal:next.incNormal||{},noOrder:next.noOrder||[]};/* v20.76・v20.93 */
   }
   if(TRAINING||typeof supaClient==='undefined'||!supaClient||!CLOUD_READY){SPN_CFG=spnCfgNorm(merge(SPN_CFG));if(cb)cb(false);return;}
   try{
@@ -25986,7 +26001,7 @@ function spnFY(){
 function spnLoadData(fy,cb){
   function local(){
     var sp=SPRING?(ORDERS||[]):((OTHER_SIDE&&OTHER_SIDE.orders)||[]);
-    cb({orders:sp,stk:SPRING?((OTHER_SIDE&&OTHER_SIDE.stk)||null):STK,held:SPRING?{}:HELD,stkSp:SPRING?STK:((OTHER_SIDE&&OTHER_SIDE.stk)||null),at:new Date(),local:true});
+    cb({normal:SPRING?((OTHER_SIDE&&OTHER_SIDE.orders)||[]):(ORDERS||[]),orders:sp,stk:SPRING?((OTHER_SIDE&&OTHER_SIDE.stk)||null):STK,held:SPRING?{}:HELD,stkSp:SPRING?STK:((OTHER_SIDE&&OTHER_SIDE.stk)||null),at:new Date(),local:true});
   }
   if(typeof supaClient==='undefined'||!supaClient||!CLOUD_READY){local();return;}
   try{
@@ -25995,7 +26010,7 @@ function spnLoadData(fy,cb){
       var n=null,s=null;
       res.data.forEach(function(r){if(r.id===CLOUD_STATE_ID)n=r.doc||{};else s=r.doc||{};});
       if(!n){local();return;}
-      cb({orders:normOrders((s&&s.orders)||[]),stk:(n.stkSnapshot===STK_SNAPSHOT_DATE?n.stk:null)||null,held:n.held||{},stkSp:(s&&s.stk)||null,at:new Date(),local:false});/* v20.76: 春先の在庫 */
+      cb({normal:normOrders(n.orders||[]),orders:normOrders((s&&s.orders)||[]),stk:(n.stkSnapshot===STK_SNAPSHOT_DATE?n.stk:null)||null,held:n.held||{},stkSp:(s&&s.stk)||null,at:new Date(),local:false});/* v20.76: 春先の在庫 */
     },function(){local();});
   }catch(e){local();}
 }
@@ -26025,7 +26040,7 @@ function spnStock(STKX,HELDX){
 /* v20.71: 納品予定日を Excel で並べ替えられる形（YYYY/MM/DD）に。日付として読めない文言はそのまま */
 function spnDlvYmd(s){s=String(s||'');var m=s.match(/(\d{4})[-\/年.](\d{1,2})[-\/月.](\d{1,2})/);return m?m[1]+'/'+('0'+m[2]).slice(-2)+'/'+('0'+m[3]).slice(-2):s;}
 /* 案件 → {no,status,cust,end,wh,items:{キー:数},itemsWh:{倉庫:{キー:数}},err} */
-function spnOrderItems(o){
+function spnOrderItems(o,normal){/* v20.93: normal＝集計に入れる通常の案件 */
   var c=(CUSTS||[]).find(function(x){return x.id===o.cid;});
   var r={no:o.no,status:o.status,cust:c?c.name:'',end:o.endUser?(o.endUser.name||''):'',wh:o.wh||'',items:{},itemsWh:{},dlv:spnDlvYmd(deliveryPlanOf(o)),dlv2:spnDlvYmd(o.deliveryDate2||'')};
   var curWh='';
@@ -26059,7 +26074,29 @@ function spnOrderItems(o){
   }catch(e){r.err=String(e&&e.message||e);}
   Object.keys(r.items).forEach(function(k){if(r.items[k]<=0)delete r.items[k];});
   Object.keys(r.itemsWh).forEach(function(w){Object.keys(r.itemsWh[w]).forEach(function(k){if(r.itemsWh[w][k]<=0)delete r.itemsWh[w][k];});});
+  if(normal)spnNormalBack(o,r);
   return r;
+}
+/* v20.93: 集計に入れる通常の案件が通常の在庫で使っている数（{キー:{倉庫:数}}）。
+   仮押さえ・受注確定＝押さえている数（_actualHeld）、出荷指示書送付済より後＝出荷で引いた数（記録が無ければ部材の数）。
+   空き在庫（在庫−仮押さえ）に足し戻すと、この案件の必要数を二重に数えない */
+function spnNormalBack(o,r){
+  r.normal=true;r.back={};
+  function put(k,w,q){if(!q||!w)return;var m=r.back[k]||(r.back[k]={});m[w]=(m[w]||0)+q;}
+  var held=o.status==='仮押さえ'||o.status==='受注確定',used=!held&&(o._stockConsumed||['出荷指示','出荷完了','納品完了'].indexOf(o.status)>=0);
+  if(!held&&!used)return;
+  var any=false;
+  (o.lines||[]).forEach(function(ln){
+    if(ln.isFreeInput||ln._returned)return;
+    var a=held?ln._actualHeld:(ln._shippedActualHeld||ln._actualHeld);
+    (a||[]).forEach(function(b){
+      var q=parseInt(b.qty)||0;if(q<=0)return;any=true;
+      var hl=b.heldLine||normalizeStockLine(ln.line,b.key,b),w=b._wh||ln._heldWh||o.wh;
+      if(b.isDoor)put(spnK(true,hl,b.key,b.size,b.color),w,q);
+      else put(spnK(false,COMMON_STOCK_KEYS.indexOf(b.key)>=0?'jp2':hl,b.key,b.sub,''),w,q);
+    });
+  });
+  if(!any&&used)Object.keys(r.itemsWh).forEach(function(w){Object.keys(r.itemsWh[w]).forEach(function(k){put(k,w,r.itemsWh[w][k]);});});
 }
 /* 春先の案件の倉庫を集計の4つ（新柏・尼高・札幌・本社）にまとめる */
 var SPN_WH_GROUP={kashiwa:'kashiwa',amago:'amago',sapporo:'sapporo',honsha:'honsha',dai1:'honsha',dai2:'honsha',kansai:'amago'};
@@ -26077,6 +26114,7 @@ function spnRoundUp(v){v=spnFix(v);return v<0?-Math.ceil(-v):Math.ceil(v);}
 /* 集計本体。D={orders:[spnOrderItems…], stk:spnStock}、cfg={params,extra}、excl=[除外する案件番号] */
 function spnCompute(D,cfg,excl){
   var P=cfg.params,X=cfg.extra||{},ex={};(excl||[]).forEach(function(n){ex[n]=1;});
+  var NO={};((cfg&&cfg.noOrder)||[]).forEach(function(k){NO[k]=1;});/* v20.93: 発注しない部材 */
   var orders=D.orders.filter(function(o){return o.status!=='失注'&&!ex[o.no];});
   var LBL=PART_LABELS,KEY_ORDER=Object.keys(LBL),LINE_ORDER=LINES.map(function(l){return l.id;});
   var LINE_N={};LINES.forEach(function(l){LINE_N[l.id]=l.name||l.l||l.label||l.id;});
@@ -26103,7 +26141,7 @@ function spnCompute(D,cfg,excl){
     var cat=isD?'扉':(common?'鍵・錠・付属':((key.indexOf('Screw')>=0||SPN_SMALL_KEYS.indexOf(key)>=0)?'ネジ・小物':'本体の部材'));
     var cl=isD?(col==='open'?'オープン（扉なし）':(col==='und'||col.indexOf('und')===0)?'扉色未定':((COLORS[L]||{})[col]||col)):'';
     return {cat:cat,line:common?'共通（全ライン）':(LINE_N[L]||L),L:L,key:key,name:isD?(key==='doorH'?'扉〈ホタ〉':'扉'):(LBL[key]||key),
-      size:({sml:'SMLXL',ss:'SS・3S'})[sub]||sub,color:cl,isD:isD,nostock:(isD&&(col==='open'||col.indexOf('und')===0))||isReuseKey(key)};/* v20.83: リユース品は発注しない（必要数だけ出す） */
+      size:({sml:'SMLXL',ss:'SS・3S'})[sub]||sub,color:cl,isD:isD,noOrd:!!NO[k],nostock:(isD&&(col==='open'||col.indexOf('und')===0))||isReuseKey(key)||!!NO[k]};/* v20.83: リユース品は発注しない（必要数だけ出す） */
   }
   var CAT_ORDER=['本体の部材','扉','ネジ・小物','鍵・錠・付属'],SIZE_ORDER=['SS','3S','S','M','L','XL','sml','ss',''];
   function sk(k){
@@ -26177,9 +26215,11 @@ function spnCompute(D,cfg,excl){
      春先の在庫は春先の案件のためのもので、春先の案件は必要数に入っているので仮押さえは引かない。
      出荷済みの春先の案件（必要数に入っている）が使った分は在庫から減っているので足し戻す。 */
   var spAdd={};
-  orders.forEach(function(o){if(!SPN_SHIPPED_ST[o.status])return;Object.keys(o.itemsWh||{}).forEach(function(w){var its=o.itemsWh[w];Object.keys(its).forEach(function(k){var m=spAdd[k]||(spAdd[k]={});m[w]=(m[w]||0)+its[k];});});});
+  var nBack={};/* v20.93: 集計に入れる通常の案件が通常の在庫で使っている数を足し戻す */
+  orders.forEach(function(o){if(!o.normal)return;Object.keys(o.back||{}).forEach(function(k){Object.keys(o.back[k]).forEach(function(w){var m=nBack[k]||(nBack[k]={});m[w]=(m[w]||0)+o.back[k][w];});});});
+  orders.forEach(function(o){if(o.normal||!SPN_SHIPPED_ST[o.status])return;Object.keys(o.itemsWh||{}).forEach(function(w){var its=o.itemsWh[w];Object.keys(its).forEach(function(k){var m=spAdd[k]||(spAdd[k]={});m[w]=(m[w]||0)+its[k];});});});
   function spFree(k,w){var s=((D.stkSp||{})[k]||{})[w];return (s?s[0]:0)+((spAdd[k]||{})[w]||0);}
-  function free(k,w){var s=(D.stk[k]||{})[w];return (s?s[0]-s[1]:0)+spFree(k,w);}
+  function free(k,w){var s=(D.stk[k]||{})[w];return (s?s[0]-s[1]:0)+((nBack[k]||{})[w]||0)+spFree(k,w);}
   var RULE_TXT={open:'扉なし（予備なし）',door:'倉庫別の案件数×'+P.doorPer+'枚',shelfcase:'倉庫別の案件数×'+P.shelfPer+'枚',none:'予備なし',
     basegy:'バックボードの予備の1/'+P.baseDiv+'・新柏'+Math.round(P.kashiwaShare*100)+'%',anchor:'グレーベースと同じ数',generic:'×'+P.rate+'・新柏'+Math.round(P.kashiwaShare*100)+'%'};
   var rows=keys.map(function(k){
@@ -26201,10 +26241,14 @@ function spnCompute(D,cfg,excl){
     if(!i.nostock){r.h.free=fH;r.h.short=Math.max(0,nH+tg-Math.max(0,fH));r.h.give=used;r.total=SPN_GRP.reduce(function(s,w){return s+r.w[w].order;},0)+r.h.short;}
     return r;
   });
-  return {rows:rows,orders:orders,odd:odd,P:P,X:X,excl:Object.keys(ex),nAll:D.orders.length,nLost:D.orders.filter(function(o){return o.status==='失注';}).length,needW:needW};
+  return {rows:rows,orders:orders,odd:odd,P:P,X:X,excl:Object.keys(ex),nAll:D.orders.filter(function(o){return !o.normal;}).length,nNormal:orders.filter(function(o){return o.normal;}).length,nLost:D.orders.filter(function(o){return o.status==='失注';}).length,needW:needW};
 }
 /* ---------- Excel（書式つき・複数シート。式は入れず計算済みの数） ---------- */
-function spnNsTxt(x){return isReuseKey((((x&&x.i)||{}).key))?'リユース品':'色決定後';}/* v20.83: 発注数を出さない行の表示 */
+/* v20.93: 部材の行の名前（⚙ の一覧用） */
+function spnRowName(x){var i=x.i||{};return i.line+' '+i.name+(i.size?'（'+i.size+'）':'')+(i.color?' '+i.color:'');}
+function spnKeyName(k){var p=String(k).split('|'),L=(LINES.find(function(l){return l.id===p[1];})||{}),c=p[0]==='D'?(((LINE_COLORS[p[1]]||[]).find(function(x){return x.v===p[4];})||{}).l||p[4]):'';
+  return (COMMON_STOCK_KEYS.indexOf(p[2])>=0?'共通（全ライン）':(L.name||L.l||p[1]))+' '+(p[0]==='D'?'扉':(PART_LABELS[p[2]]||p[2]))+(p[3]?'（'+(({sml:'SMLXL',ss:'SS・3S',bk:'ブラック',gy:'グレー'})[p[3]]||p[3])+'）':'')+(c?' '+c:'');}
+function spnNsTxt(x){var i=(x&&x.i)||{};return i.noOrd?'発注不要':(isReuseKey(i.key)?'リユース品':'色決定後');}/* v20.93: 発注不要 *//* v20.83: 発注数を出さない行の表示 */
 function spnColL(n){var s='';while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
 function spnStyles(){
   var fonts=[],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],xfs=[],map={};
@@ -26960,19 +27004,32 @@ function SpringPartsPanel(p){
     spnCfgLoad(function(){
       cfgV[1](function(v){return v+1;});
       spnLoadData(fy,function(raw){
-        var src=(raw.orders||[]).filter(function(o){return !isSpecialOrder(o);}),its=src.map(spnOrderItems);
-        D[1]({orders:its,alts:spnAltGroups(src),stk:spnStock(raw.stk,raw.held),stkSp:spnStock(raw.stkSp||{},{}),at:raw.at,local:raw.local,noStk:!raw.stk});
+        var src=(raw.orders||[]).filter(function(o){return !isSpecialOrder(o);}),its=src.map(function(o){return spnOrderItems(o);});
+        /* v20.93: 集計に入れる通常の案件（条件の incNormal）。番号が見つからないものは画面に出す */
+        var incN=((SPN_CFG.incNormal||{})[String(fy)])||[],nm=[],miss=[];
+        incN.forEach(function(no){var o=(raw.normal||[]).find(function(x){return x.no===no;});if(!o||isSpecialOrder(o))miss.push(no);else nm.push(spnOrderItems(o,true));});
+        D[1]({normal:raw.normal||[],incMiss:miss,orders:its.concat(nm),alts:spnAltGroups(src),stk:spnStock(raw.stk,raw.held),stkSp:spnStock(raw.stkSp||{},{}),at:raw.at,local:raw.local,noStk:!raw.stk});
         prosLoad(fy,function(l){pros[1](l||[]);busy[1](false);});
       });
     });
   }
   ue(function(){load();},[]);
   var cfg=draft[0]||SPN_CFG,excl=(cfg.exclude&&cfg.exclude[String(fy)])||[];
+  var incN=((cfg.incNormal||{})[String(fy)])||[],incAdd=us('');/* v20.93 */
+  var D0=D[0];
+  if(D0){
+    var hasN=D0.orders.filter(function(o){return o.normal;}).map(function(o){return o.no;}),miss0=D0.incMiss||[];
+    if(hasN.concat(miss0).sort().join(',')!==incN.slice().sort().join(',')){
+      var keep=D0.orders.filter(function(o){return !o.normal||incN.indexOf(o.no)>=0;}),miss=[];
+      incN.forEach(function(no){if(keep.some(function(o){return o.no===no;}))return;var o=(D0.normal||[]).find(function(x){return x.no===no;});if(!o||isSpecialOrder(o))miss.push(no);else keep.push(spnOrderItems(o,true));});
+      D0=Object.assign({},D0,{orders:keep,incMiss:miss});
+    }
+  }
   function toggleEx(no){edit(function(d){var a=(d.exclude[String(fy)]||[]).slice(),i=a.indexOf(no);if(i>=0)a.splice(i,1);else a.push(no);d.exclude[String(fy)]=a;});}/* v20.79: ⚙ の「集計から外す案件」と別案の一覧で共通 */
   var alts=(D[0]&&D[0].alts)||[],altOn=function(no){return excl.indexOf(no)<0;};
   var R=null,err=null;
   var prosO=prosAsOrders(pros[0]);
-  var DD=D[0]?(withPros[0]?Object.assign({},D[0],{orders:D[0].orders.concat(prosO)}):D[0]):null;
+  var DD=D0?(withPros[0]?Object.assign({},D0,{orders:D0.orders.concat(prosO)}):D0):null;
   if(DD){try{R=spnCompute(DD,cfg,excl);}catch(e){err=String(e&&e.message||e);}}
   var PR=null;if(R){try{PR=spnPeriodCompute(R,cfg,fy);}catch(e){err=String(e&&e.message||e);}}/* v20.76 */
   function exportP(){
@@ -26993,6 +27050,14 @@ function SpringPartsPanel(p){
     Object.keys(ks).forEach(function(k){var x=parseInt((a.extra||{})[k])||0,y=parseInt((b.extra||{})[k])||0;if(x!==y){var r=R&&R.rows.find(function(z){return z.k===k;});out.push('本社の在庫目標に足す数 '+(r?r.i.name+(r.i.size?'（'+r.i.size+'）':''):k)+' '+x+'→'+y);}});
     var ea=(a.exclude||{})[String(fy)]||[],eb=(b.exclude||{})[String(fy)]||[];
     eb.filter(function(n){return ea.indexOf(n)<0;}).forEach(function(n){out.push(fy+'年度 除外に追加 '+n);});
+    /* v20.93 */
+    var na=(a.incNormal||{})[String(fy)]||[],nb=(b.incNormal||{})[String(fy)]||[];
+    nb.filter(function(n){return na.indexOf(n)<0;}).forEach(function(n){out.push(fy+'年度 集計に入れる通常の案件に追加 '+n);});
+    na.filter(function(n){return nb.indexOf(n)<0;}).forEach(function(n){out.push(fy+'年度 集計に入れる通常の案件から外す '+n);});
+    var oa=a.noOrder||[],ob=b.noOrder||[];
+    function onm(k){var r=R&&R.rows.find(function(z){return z.k===k;});return r?spnRowName(r):k;}
+    ob.filter(function(k){return oa.indexOf(k)<0;}).forEach(function(k){out.push('発注しない部材に追加 '+onm(k));});
+    oa.filter(function(k){return ob.indexOf(k)<0;}).forEach(function(k){out.push('発注しない部材から外す '+onm(k));});
     ea.filter(function(n){return eb.indexOf(n)<0;}).forEach(function(n){out.push(fy+'年度 除外を外す '+n);});
     /* v20.76: 3期分けの区切り・案件の期 */
     var da=spnPdef(a),db=spnPdef(b),PL={e1:'①の最後',e2:'②の最後',in1:'①の入庫日',in2:'②の入庫日',in3:'③の入庫日'};
@@ -27040,9 +27105,11 @@ function SpringPartsPanel(p){
     R?h('div',{style:{fontSize:12,marginTop:6}},
       h('label',{style:{display:'inline-flex',alignItems:'center',gap:4,marginRight:10,padding:'2px 8px',borderRadius:6,background:withPros[0]?'#FDF2F8':'#f5f7fa',border:'1px solid '+(withPros[0]?SPRING_PINK:'var(--g200)'),cursor:'pointer',fontWeight:700,color:withPros[0]?SPRING_PINK:'var(--g500)'}},
         h('input',{type:'checkbox','data-spnpros':1,checked:withPros[0],onChange:function(){withPros[1](!withPros[0]);}}),'📋 見込み案件（未確定）を含める（'+prosO.length+'件）'),
-      '集計した案件 ',h('b',null,R.orders.length+'件'),'（春先の案件 '+(R.nAll-(withPros[0]?prosO.length:0))+'件のうち 失注 '+R.nLost+'件・除外 '+R.excl.length+'件を除く'+(withPros[0]?'＋見込み案件 '+prosO.length+'件':'')+'）',
+      '集計した案件 ',h('b',null,R.orders.length+'件'),'（春先の案件 '+(R.nAll-(withPros[0]?prosO.length:0))+'件のうち 失注 '+R.nLost+'件・除外 '+R.excl.length+'件を除く'+(withPros[0]?'＋見込み案件 '+prosO.length+'件':'')+(R.nNormal?'＋通常の案件 '+R.nNormal+'件':'')+'）',
+      R.nNormal?h('div',{'data-spnnorm':1,style:{fontSize:11,color:'#2C5282'}},'＋ 集計に入れた通常の案件（⚙ 条件で変更）: '+R.orders.filter(function(o){return o.normal;}).map(function(o){return o.no+(o.cust?' '+o.cust:'');}).join('・')):null,
+      (D0.incMiss||[]).length?h('div',{'data-spnnormmiss':1,style:{fontSize:11,color:'#C53030'}},'⚠ 通常の案件管理に見つからない案件（集計に入っていません）: '+D0.incMiss.join('・')):null,
       R.odd.length?h('div',{style:{color:'#975A16',fontSize:11}},'※ 関西→尼高、倉庫なし→本社 として数えた案件: '+R.odd.join('・')):null,
-      D[0].orders.filter(function(o){return o.err;}).length?h('div',{style:{color:'#C53030',fontSize:11}},'⚠ 部材を出せなかった案件: '+D[0].orders.filter(function(o){return o.err;}).map(function(o){return o.no;}).join('・')):null
+      D0.orders.filter(function(o){return o.err;}).length?h('div',{style:{color:'#C53030',fontSize:11}},'⚠ 部材を出せなかった案件: '+D0.orders.filter(function(o){return o.err;}).map(function(o){return o.no;}).join('・')):null
     ):null,
     showPO[0]&&R?h(SpnPOBox,{key:'fullpo',full:true,PR:spnSpareSplit(R),cfg:cfg,fy:fy,dirty:dirty,userName:p.userName,toast:p.toast,onOpenPO:p.onOpenPO}):null,/* v20.89 */
     showAlt[0]&&R&&alts.length?h('div',{style:box,'data-spnalt':1},/* v20.79 */
@@ -27097,9 +27164,38 @@ function SpringPartsPanel(p){
       canEdit&&R?h('div',{style:{marginTop:4}},h('select',{value:'','data-spnadd':1,style:{fontSize:12,maxWidth:420},onChange:function(e){var k=e.target.value;if(k)edit(function(d){if(!(k in d.extra))d.extra[k]=0;});}},
         h('option',{value:''},'＋ 部材を追加…'),
         R.rows.filter(function(x){return !x.i.isD&&!((cfg.extra||{})[x.k]!=null);}).map(function(x){return h('option',{key:x.k,value:x.k},x.i.line+' '+x.i.name+(x.i.size?'（'+x.i.size+'）':''));}))):null,
+      /* v20.93: 集計に入れる通常の案件 */
+      h('div',{style:{fontSize:12,fontWeight:700,marginTop:10}},'集計に入れる通常の案件（'+fy+'年度。通常の案件管理の案件をコピーせずに数える）'),
+      h('div',{style:{fontSize:11,color:'var(--g500)'}},'通常の案件管理にある案件の、その時点の中身を数えます。通常の在庫で仮押さえ・出荷済みの分は、空き在庫に足し戻すので二重には数えません。'),
+      h('div',{'data-spnnormlist':1,style:{marginTop:4}},
+        incN.length?incN.map(function(no){
+          var o=DD&&DD.orders.find(function(x){return x.no===no&&x.normal;});
+          return h('div',{key:no,style:{fontSize:11,display:'flex',gap:6,alignItems:'center',padding:'1px 0'}},
+            h('span',{style:{fontWeight:700}},no),h('span',null,o?(o.cust+(o.end?'（納品先: '+o.end+'）':'')+'　'+(o.status||'')):h('span',{style:{color:'#C53030'}},'通常の案件管理に見つかりません')),
+            canEdit?h('button',{className:'btn btn-xs btn-ol','data-spnnormdel':no,onClick:function(){edit(function(d){d.incNormal=d.incNormal||{};d.incNormal[String(fy)]=(d.incNormal[String(fy)]||[]).filter(function(x){return x!==no;});});}},'外す'):null);
+        }):h('div',{style:{fontSize:11,color:'var(--g400)'}},'なし')),
+      canEdit?h('div',{style:{marginTop:4,display:'flex',gap:6,alignItems:'center'}},
+        h('input',{type:'text','data-spnnormin':1,value:incAdd[0],placeholder:'例: QT-2026-396',style:{width:140,fontSize:12},onChange:function(e){incAdd[1](e.target.value);}}),
+        h('button',{className:'btn btn-xs btn-ol','data-spnnormadd':1,onClick:function(){
+          var no=String(incAdd[0]||'').normalize('NFKC').trim().toUpperCase();if(!no)return;
+          if(!(D0&&(D0.normal||[]).some(function(x){return x.no===no;}))){p.toast&&p.toast(no+' は通常の案件管理にありません');return;}
+          edit(function(d){d.incNormal=d.incNormal||{};var a=(d.incNormal[String(fy)]||[]).slice();if(a.indexOf(no)<0)a.push(no);d.incNormal[String(fy)]=a;});incAdd[1]('');
+        }},'＋ 追加')):null,
+      /* v20.93: 発注しない部材 */
+      h('div',{style:{fontSize:12,fontWeight:700,marginTop:10}},'発注しない部材（必要数は出し、発注数は「発注不要」）'),
+      h('div',{'data-spnnolist':1,style:{marginTop:4}},
+        (cfg.noOrder||[]).length?(cfg.noOrder||[]).map(function(k){
+          var r=R&&R.rows.find(function(z){return z.k===k;});
+          return h('div',{key:k,style:{fontSize:11,display:'flex',gap:6,alignItems:'center',padding:'1px 0'}},
+            h('span',null,r?spnRowName(r):spnKeyName(k)),r?null:h('span',{style:{color:'var(--g400)'}},'（今の春先の案件では使っていません）'),
+            canEdit?h('button',{className:'btn btn-xs btn-ol','data-spnnodel':k,onClick:function(){edit(function(d){d.noOrder=(d.noOrder||[]).filter(function(x){return x!==k;});});}},'外す'):null);
+        }):h('div',{style:{fontSize:11,color:'var(--g400)'}},'なし')),
+      canEdit&&R?h('div',{style:{marginTop:4}},h('select',{value:'','data-spnnoadd':1,style:{fontSize:12,maxWidth:420},onChange:function(e){var k=e.target.value;if(k)edit(function(d){d.noOrder=(d.noOrder||[]).slice();if(d.noOrder.indexOf(k)<0)d.noOrder.push(k);});}},
+        h('option',{value:''},'＋ 部材を追加…'),
+        R.rows.filter(function(x){return !x.open&&(cfg.noOrder||[]).indexOf(x.k)<0;}).map(function(x){return h('option',{key:x.k,value:x.k},spnRowName(x));}))):null,
       h('div',{style:{fontSize:12,fontWeight:700,marginTop:10}},'集計から外す案件（'+fy+'年度・未確定の案件など）'),
       R?h('div',{style:{maxHeight:200,overflowY:'auto',border:'1px solid var(--g200)',borderRadius:6,padding:4,marginTop:4}},
-        D[0].orders.filter(function(o){return o.status!=='失注';}).slice().sort(function(a,b){return a.no<b.no?-1:1;}).map(function(o){
+        D0.orders.filter(function(o){return o.status!=='失注';}).slice().sort(function(a,b){return a.no<b.no?-1:1;}).map(function(o){
           var on=excl.indexOf(o.no)>=0;
           return h('label',{key:o.no,style:{display:'block',fontSize:11,cursor:canEdit?'pointer':'default'}},
             h('input',{type:'checkbox','data-spnex':o.no,checked:on,disabled:!canEdit,onChange:function(){toggleEx(o.no);}}),
