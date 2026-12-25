@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.96（全量の発注書 全倉庫の番号 YK-2027-001・002）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.97（在庫の二重の引き落としを防ぐ）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -655,7 +655,7 @@ function springSplitNow(){
   return JSON.parse(JSON.stringify({orders:ORDERS,nextON:nextON,held:HELD,stk:STK,incoming:INCOMING,nextIncId:nextIncId,
     editLog:(EDIT_LOG||[]).slice(-500),deletedNos:DELETED_ORDER_NOS.slice(-500),stkSnapshot:STK_SNAPSHOT_DATE}));
 }
-function springMergeList(L,B,R,key,onClash){
+function springMergeList(L,B,R,key,onClash,notes){
   function idx(a){var m={};(a||[]).forEach(function(x){if(x&&x[key]!=null)m[x[key]]=x;});return m;}
   var lm=idx(L),bm=idx(B),out=[],seen={};
   (R||[]).forEach(function(r){
@@ -668,7 +668,7 @@ function springMergeList(L,B,R,key,onClash){
       if(key==='no'&&orderSameOrigin(l,r)){out.push((r.createdBy&&r.createdBy===curUserName())?l:r);return;}
       out.push(r);var nl=onClash(l);seen[nl[key]]=1;out.push(nl);return;
     }/* 同じ番号を別々に作った */
-    out.push(key==='no'?orderMergeOne(l,b,r):l);/* 手元で変えた → 手元（v19.100: 案件は片方が在庫に関係しない項目だけを直していれば項目ごとに重ねる） */
+    out.push(key==='no'?orderMergeOne(l,b,r,notes):l);/* 手元で変えた → 手元（v19.100: 案件は片方が在庫に関係しない項目だけを直していれば項目ごとに重ねる） */
   });
   (L||[]).forEach(function(l){
     if(!l||l[key]==null||seen[l[key]])return;
@@ -698,7 +698,13 @@ function orderOnlyFree(keys){return keys.every(function(k){return ORDER_FREE_KEY
    ・手元が在庫に関係しない項目だけを直した → クラウドの案件に、手元で直した項目だけを書く（古い画面でも在庫・仮押さえを戻さない）
    ・クラウド側が在庫に関係しない項目だけ直された → 手元の案件に、その項目だけを取り込む（手元で同じ項目を直していれば手元）
    ・どちらも在庫に関係する項目を直した → 従来どおり手元 */
-function orderMergeOne(l,b,r){
+/* v20.97（依頼書 2026-12-25_171539 関西の持ち帰り袋124枚の差＝QT-2026-426 を 12/7 に2回引き落とし。ほか 299・296・379・435・383・504 も同じ形）:
+   出荷指示の後、古い内容のまま開いていた画面が同じ案件の在庫に関係する項目を直して保存すると「手元」が勝ち、
+   案件が出荷前（受注確定・引き落とし記録なし）へ戻っていた（在庫は増減で重ねるので減ったまま）。戻った案件をもう一度出荷指示すると二重に引かれる。
+   → クラウドだけで在庫の出し入れ（出荷指示の引き落とし・差し戻し＝_stockConsumed）か状態が変わっていたら、クラウドの案件を使う
+     （手元で直した在庫に関係しない項目だけ重ねる）。手元でも出荷・差し戻し・状態の変更をしていれば従来どおり手元 */
+function orderStockEvt(x,b){return !_jsonEq(x&&x._stockConsumed,b&&b._stockConsumed)||String((x&&x.status)||'')!==String((b&&b.status)||'');}
+function orderMergeOne(l,b,r,notes){
   if(!l||!b||!r)return l;
   var rk=orderDiffKeys(r,b);
   if(!rk.length)return l;
@@ -711,6 +717,12 @@ function orderMergeOne(l,b,r){
   if(orderOnlyFree(rk)){
     o=JSON.parse(JSON.stringify(l));
     rk.forEach(function(k){if(lk.indexOf(k)>=0)return;if(r[k]===undefined)delete o[k];else o[k]=JSON.parse(JSON.stringify(r[k]));});
+    return o;
+  }
+  if(orderStockEvt(r,b)&&!orderStockEvt(l,b)){/* v20.97 */
+    o=JSON.parse(JSON.stringify(r));
+    lk.forEach(function(k){if(ORDER_FREE_KEYS.indexOf(k)<0||rk.indexOf(k)>=0)return;if(l[k]===undefined)delete o[k];else o[k]=JSON.parse(JSON.stringify(l[k]));});
+    if(notes)notes.push('案件 '+(r.no||'')+' は別の画面で「'+(typeof stLabel==='function'?stLabel(r.status):r.status)+'」に進んでいた（または在庫の出し入れがあった）ため、この画面で直した明細などは入れずにクラウドの内容にしました');
     return o;
   }
   return l;
@@ -739,7 +751,7 @@ function springMergeSplit(L,B,R,notes){
     nl.no=pre+'-'+SPRING_FY+'-S'+String(out.nextON++).padStart(3,'0');
     notes.push('案件番号が他の人と重なったため '+l.no+' → '+nl.no+' に変えました');
     return nl;
-  });
+  },notes);
   out.incoming=springMergeList(L.incoming,B.incoming,R.incoming,'id',function(l){
     var nl=JSON.parse(JSON.stringify(l));nl.id=out.nextIncId++;return nl;
   });
@@ -875,7 +887,7 @@ function cloudMergeOrders(L,B,R,remoteNextON,notes){
     used[no]=1;nl.no=no;
     notes.push('案件番号が他の人と重なったため '+l.no+' → '+no+' に変えました');
     return nl;
-  });
+  },notes);
   try{agentNoDedupe(out,R).forEach(function(t){notes.push(t);});}catch(e){}/* v20.75 */
   return out;
 }
@@ -7590,6 +7602,17 @@ function markStockConsumed(order,logFrom){
   }
 }
 function clearStockConsumed(order){if(order)delete order._stockConsumed;}
+/* v20.97: 在庫の変更履歴（EDIT_LOG・直近500件）で、この案件が出荷で引いて、まだ差し戻していない数（出荷消費 − 差戻し入庫）と最後に引いた日時。
+   案件の記録（_stockConsumed）が古い画面の保存で消えていても、二重に引く前に気付けるように */
+function shipLogNet(no){
+  var n=0,last='',re=new RegExp('差戻し入庫(\\(snap\\))? '+String(no).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$');
+  (EDIT_LOG||[]).forEach(function(e){
+    if(!e)return;var d=(parseInt(e.oldVal)||0)-(parseInt(e.newVal)||0);
+    if(e.editor==='出荷処理'&&isShipLogOf(e,no)){if(d>0){n+=d;last=e.timestamp||last;}}
+    else if(re.test(String(e.label||''))&&d<0)n+=d;
+  });
+  return {qty:Math.max(0,n),last:last};
+}
 /* 'consumed'（記録あり）/'legacy'（記録は無いが出荷台帳がある＝v18.75以前の出荷）/'none'（証拠なし） */
 function stockConsumedState(order){
   if(!order)return 'none';
@@ -13278,6 +13301,10 @@ var HELP_QA=[
   {id:'spring-perm',cat:'spring',tab:'orders',ver:'v20.81',q:'春先モードで編集できない（🔒 閲覧のみになる）',kw:['春先','編集できない','閲覧のみ','権限','尼高','関西','ロック'],
     steps:['ヘッダーの「✏ 編集できる倉庫」で、自分が編集できる倉庫を確かめる（尼高・関西＝片岡さん優先、それ以外＝岩上さん・高山さん優先）','「案件管理」の「🌸 倉庫」の切り替えを、自分が編集できる倉庫（「🏭 尼高・関西」または「それ以外（混在を含む）」。✏ が付いている方）にする','そのあと操作する'],
     warn:'尼高・関西の倉庫だけを使う案件・在庫は、片岡さんがログインしている間は片岡さんだけが編集できます。尼高・関西と他の倉庫が混ざった案件（例: 尼高＋本社）は、片岡さん・岩上さん・高山さんの全員が編集できます。倉庫の切り替えが「すべて」のままだと両方の権限が要るため、閲覧のみになることがあります。',rel:['trouble-readonly']},
+  {id:'ship-double-warn',cat:'ship',tab:'orders',ver:'v20.97',q:'出荷指示で「すでに在庫を引き落としています（二重の引き落とし）」と出た',kw:['出荷指示','二重','引き落とし','在庫が少ない','棚卸','差異','すでに','受注確定に戻った','出荷消費'],
+    steps:['いったん「キャンセル」を押す','部材在庫一覧の「履歴」→「在庫編集履歴」で、その案件番号の「出荷消費」を確かめる','すでに引かれていれば、もう一度出荷指示を押さない（状態だけ直すときは管理者に相談）','本当にもう一度引くときだけ「OK」'],
+    tip:'v20.97〜 案件に引き落としの記録が無くても、在庫の変更履歴に差し戻していない「出荷消費」があれば確認が出ます。別の画面（古い内容のまま開いていた画面）の保存で、出荷済みの案件が出荷前に戻らないようにもしました。',
+    warn:'「OK」を押すと同じ数がもう一度在庫から引かれます。',rel:[]},
   {id:'spring-po-all',cat:'spring',tab:'parts',ver:'v20.96',q:'春先の全量の発注書（全倉庫の注文分・予備分）を八木熊様に出したい',kw:['春先','全量','発注書','注文書','全倉庫','注文分','予備分','予備以外','予備','発注番号','納品希望日','八木熊'],
     steps:['「部材在庫一覧」→「🌸 春先の必要部材」を開き、「📝 全量の八木熊の発注書（予備以外／予備）」を見る','「全倉庫」の「予備以外」（件名「注文分」）・「予備」（件名「予備分」）の行で「発注書タブに入れる」を押す','発注書タブで発注書番号（注文分 YK-2027-001・予備分 YK-2027-002）・件名・納品希望日を確かめ、Excel・PDF を出す（一覧に登録されます）'],
     tip:'件名は「2027年春先_全倉庫_注文分」「2027年春先_全倉庫_予備分」、納品希望日は「2027年2月、3月　※別途、ご提示致します。」が入ります。「🖨 全倉庫の3枚まとめて印刷（確認用）」でも、注文分・予備分の右上には同じ番号が出ます（全部は番号なしの確認用）。「全部」と倉庫ごとの発注書は今まで通りです。',
@@ -19829,6 +19856,10 @@ function OrdersPage(p){
     if(stockConsumedState(order)!=='none'){
       var _sc=order._stockConsumed;
       if(!confirm('この案件はすでに在庫を引き落としています'+(_sc&&_sc.at?'（'+_sc.at+'）':'（過去の出荷指示）')+'。\nこのまま進めると同じ数量がもう一度在庫から引かれます。\n\n在庫を引き直したい場合は、いったん「受注確定」へ差し戻してから「出荷指示書送付済」へ進めてください。\n\nそれでも続けますか？'))return false;
+    }else{
+      /* v20.97: 案件に記録が無くても、在庫の変更履歴に差し戻していない「出荷消費」があれば確認する */
+      var _sn=shipLogNet(order.no);
+      if(_sn.qty>0&&!confirm('⚠ 在庫の変更履歴では、この案件 '+order.no+' はすでに在庫を引き落としています（'+_sn.last+' ほか・合計 '+fm(_sn.qty)+' 個、差し戻しなし）。\n別の画面の古い内容で、案件が出荷前の状態に戻った可能性があります。\n\nこのまま進めると同じ数量がもう一度在庫から引かれます（二重の引き落とし）。\n部材在庫一覧の「履歴」→「在庫編集履歴」で確かめてください。\n\n本当に、もう一度在庫を引きますか？'))return false;
     }
     /* v20.07: 出荷指示書の✎手修正で増やしたネジも、仮の明細（パーツ単品）としてほかの部材と一緒に引き落とす。
        仮の明細は案件には残さない（_hadActualHeld＝押さえの解放をしない＝他の案件の押さえを巻き込まない）。引いた数は _stockConsumed.items に入るので差し戻しで戻る */
@@ -20669,7 +20700,8 @@ function OrdersPage(p){
             (lo.lines||[]).forEach(function(l){(l._shippedActualHeld||[]).forEach(function(e){
               items.push((PART_LABELS[e.key]||e.key)+(e.color?('/'+e.color):'')+(e.sub||e.size?('/'+(e.sub||e.size)):'')+' ×'+e.qty);
             });});
-            if(!confirm('【在庫の引き直し】'+lo.no+'\n\nこの案件ぶんの部材を実在庫からもう一度差し引きます。\n'+
+            var _sn=shipLogNet(lo.no);/* v20.97 */
+            if(!confirm('【在庫の引き直し】'+lo.no+'\n\n'+(_sn.qty>0?'⚠ 在庫の変更履歴では、この案件は '+_sn.last+' ほかに合計 '+fm(_sn.qty)+' 個を引き落とし済みです（差し戻しなし）。\n\n':'')+'この案件ぶんの部材を実在庫からもう一度差し引きます。\n'+
               '★すでに在庫が引かれている場合は二重に減ってしまいます。実在庫と付き合わせてから実行してください。\n\n'+
               (items.length?('例: '+items.slice(0,6).join(' / ')+(items.length>6?(' …他'+(items.length-6)+'件'):'')+'\n\n'):'')+
               '実行しますか？'))return;
