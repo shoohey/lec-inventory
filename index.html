@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.93（春先の必要部材に通常の案件を足す・発注不要の部材）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.94（見込み案件の一覧を Excel に出力）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -13282,6 +13282,10 @@ var HELP_QA=[
     steps:['「部材在庫一覧」→「🌸 春先の必要部材」を開き、「⚙ 条件と変更履歴」を押す','通常の案件を入れるときは「集計に入れる通常の案件」に案件番号（例: QT-2026-396）を入れて「＋ 追加」','発注しない部材は「発注しない部材」の「＋ 部材を追加…」で選ぶ（やめるときは「外す」）','「💾 条件を保存」を押す','全量の発注書・3期分け・Excel は保存した条件で出し直す'],
     tip:'通常の案件はコピーせず、通常の案件管理の今の中身を数えます（通常の案件を直すと集計にも反映）。通常の在庫で仮押さえ・出荷済みの分は空き在庫に足し戻すので、二重には数えません。発注しない部材は必要数だけ出し、発注数は「発注不要」になります。',
     warn:'条件を変えられるのは 事務/岩上さん・管理者です。春先の案件を集計から外すときは、同じ画面の「集計から外す案件」のチェックを使います。',rel:[]},
+  {id:'spring-pros-xlsx',cat:'spring',tab:'orders',ver:'v20.94',q:'春先の見込み案件（未確定案件）を一覧で Excel に出したい',kw:['見込み','見込み案件','未確定','未確定案件一覧','Excel','エクセル','出力','抽出','一覧'],
+    steps:['春先モードの「案件管理」で「📋 見込み案件」タブを開く','「📥 Excelに出力（見込み）」を押す','行が部材・列が見込み案件の一覧（以前の「未確定案件一覧」と同じ形）がダウンロードされます'],
+    tip:'出すのは状態が「見込み」の案件だけです（受注・失注は出ません）。見出しは No・案件名・納品予定・補足事項・錠前・倉庫、左に部材ごとの必要数の合計と箱数（入数で割った数）、最下行に小計が出ます。',
+    warn:'見込み案件は本物の案件とは別に持っているので、削除しても春先の案件管理には影響しません（春先の必要部材で「見込み案件を含める」にしたときの数からは外れます）。',rel:['spring-parts-inc']},
   {id:'spring-work',cat:'spring',tab:'orders',ver:'v20.12',q:'春先で設置作業の作業員（当社・外注の人工）を割り振りたい／作業カレンダーで見たい',kw:['作業員','作業','割り振り','カレンダー','設置','人工','外注','シフト','予定','ダブルブッキング','作業登録','誰が','いつ'],
     steps:['春先の「案件管理」で、案件の行の「👷 作業登録」（案件詳細の「👷 作業登録」でも可）を押す','作業日と時間（1日／午前／午後／時刻指定）を選ぶ','当社の作業員（ユーザー管理のアカウントの人）を押して選ぶ','外注は「＋ 業者を追加」で人工の業者と人数を入れる。人工の発注書が出ていれば「発注書」の欄で選んでひも付ける（作業日が同じ発注書には ★ が付きます）','数日かかる設置は「＋ 別の日を追加」で日ごとに入れて「💾 保存」','一覧は失注タブの並びの右端「📅 作業カレンダー」で見る（全案件／本社／関西・月／週（人別）の切り替え・作業員や業者で絞り込み・🖨 印刷）'],
     tip:'カレンダーの予定には作業登録のメモ（📝）も出ます。本社／関西は案件タブと同じ担当拠点で分けます（倉庫ではありません）。予定を押すと作業登録の画面が開いて直せます。下に業者別の延べ人数と、発注書のひも付けの有無が出ます。同じ人が同じ時間帯に2件入っていると ⚠ が付きます（保存の前にも確認が出ます）。',
@@ -26568,6 +26572,57 @@ function prosSortList(l){
     return String(a.no)<String(b.no)?-1:1;
   });
 }
+/* ===== v20.94（依頼書 2026-12-25_113836「案件管理にある見込み案件をこの画像のように一覧でエクセル抽出できるようにしてほしい」）=====
+   ・以前の Excel「未確定案件一覧」と同じ形: 行＝部材（アイテム・色/サイズ・必要数の合計・箱数）、列＝見込み案件（1案件1列）。
+   ・ユーザー回答: 状態が「見込み」の案件だけ（受注・失注は出さない）／案件ごとに1列（入・出に分けない）／見出しは No・案件名・納品予定・補足事項・錠前・倉庫。
+   ・箱数＝必要数÷入数（部材在庫の入数マスタ。小数2桁）。最下行は小計。 */
+function prosXlsx(list,fy){
+  var L=prosSortList((list||[]).filter(function(x){return x.status==='見込み';}));
+  var ks={};L.forEach(function(x){Object.keys(x.items||{}).forEach(function(k){if((parseInt(x.items[k])||0)>0)ks[k]=1;});});
+  /* 部材の並びは以前の Excel と同じ（トップ→ベース→アンカー穴キャップ→サイド→バック→扉→棚板→ジョイント→ハンガー→コネクター→ネジ→そのほか） */
+  var XO=['top','base','base_bk','anchorCap','side','back','door','doorH','shelf','shelf_bk','vj','sj','hanger','hanger_gy','connector'];
+  function xo(k){var a=k.split('|')[2],i=XO.indexOf(a);if(i>=0)return i;return /Screw/.test(a)?XO.length:XO.length+1;}
+  var keys=Object.keys(ks).sort(function(a,b){return xo(a)-xo(b)||prosKeySort(a,b);});
+  var st=spnStyles(),S=spnSheet('未確定案件一覧');
+  var sT=st.id({font:{b:1,sz:16}}),sDt=st.id({font:{sz:10},h:'right'}),sHL=st.id({font:{b:1,sz:10},fill:'D9D9D9',border:1,h:'right'});
+  var sHC=st.id({font:{b:1,sz:10},fill:'F8CBAD',border:1,h:'center',wrap:1}),sHV=st.id({font:{sz:9},border:1,h:'center',wrap:1});
+  var sHI=st.id({font:{b:1,sz:10},fill:'BFBFBF',border:1,h:'center'}),sIt=st.id({font:{sz:10},border:1,h:'center',wrap:1}),sCo=st.id({font:{sz:10},border:1,h:'center'});
+  var sNd=st.id({font:{sz:10},fill:'F8CBAD',border:1,h:'right',num:1}),sBx=st.id({font:{sz:10},border:1,h:'right',dec:1}),sQ=st.id({font:{sz:10},border:1,h:'right',num:1});
+  var sQ2=st.id({font:{sz:10},fill:'DCE6F1',border:1,h:'right',num:1});
+  var sSt=st.id({font:{b:1,sz:12},fill:'DDEBF7',border:1,h:'center'}),sSn=st.id({font:{b:1,sz:11},fill:'DDEBF7',border:1,h:'right',num:1}),sSb=st.id({font:{b:1,sz:11},fill:'DDEBF7',border:1,h:'right',dec:1});
+  var C0=5;/* 1案件目の列（E） */
+  S.set(1,1,'未確定案件一覧（'+fy+'年度・見込み '+L.length+'件）',sT);S.merges.push('A1:D1');
+  S.set(1,Math.max(C0+L.length-1,6),'出力 '+spnYmdHm(new Date()),sDt);
+  var HD=[['No',function(x){return x.no||'';}],['案件名',function(x){return x.name||'';}],['納品予定',function(x){return x.delivery||'';}],
+    ['補足事項',function(x){return x.note||'';}],['錠前',function(x){return x.lockNote||'';}],['倉庫',function(x){return ((PROS_WHS.find(function(a){return a[0]===(x.wh||'');})||['','未定'])[1]);}]];
+  HD.forEach(function(hd,i){
+    var r=2+i;S.set(r,1,'',sHL);S.set(r,2,'',sHL);S.set(r,3,'',sHL);S.set(r,4,hd[0],sHL);
+    L.forEach(function(x,j){S.set(r,C0+j,hd[1](x),i===0?sHC:sHV);});
+  });
+  S.ht(3,40);S.ht(5,52);S.ht(6,40);
+  var rH=2+HD.length;
+  ['アイテム','色','必要数','箱数'].forEach(function(tx,i){S.set(rH,i+1,tx,sHI);});
+  L.forEach(function(x,j){S.set(rH,C0+j,'',sHI);});
+  var r=rH+1,tot=0,totB=0,colT=L.map(function(){return 0;}),prevIt=null,itStart=r;
+  function closeIt(end){if(prevIt!=null&&end>itStart)S.merges.push('A'+itStart+':A'+end);}
+  keys.forEach(function(k){
+    var p=k.split('|'),i=prosKeyInfo(k),isD=p[0]==='D',line=p[1];
+    var it=(line!=='jp2'?i.line+' ':'')+(isD?i.name+(i.color?'　'+i.color:''):i.name);
+    var co=({gy:'グレー',bk:'ブラック'})[p[3]]||i.size||'';
+    var need=0;L.forEach(function(x,j){var q=parseInt((x.items||{})[k])||0;need+=q;colT[j]+=q;});
+    var iri=parseFloat(irisuDisp(p[2],p[3]||undefined,line))||0,bx=iri>0?Math.round(need/iri*100)/100:'';
+    if(it!==prevIt){closeIt(r-1);prevIt=it;itStart=r;}
+    S.set(r,1,it,sIt);S.set(r,2,co,sCo);S.set(r,3,need,sNd);S.set(r,4,bx,sBx);
+    L.forEach(function(x,j){var q=parseInt((x.items||{})[k])||0;S.set(r,C0+j,q||'',j%2?sQ2:sQ);});
+    tot+=need;if(bx!=='')totB+=bx;r++;
+  });
+  closeIt(r-1);
+  S.set(r,1,'小計',sSt);S.set(r,2,'',sSt);S.set(r,3,tot,sSn);S.set(r,4,Math.round(totB*100)/100,sSb);
+  L.forEach(function(x,j){S.set(r,C0+j,colT[j],sSn);});S.ht(r,22);
+  S.widths=[16,18,9,9].concat(L.map(function(){return 11;}));
+  S.freeze=[C0,rH+1];S.titles=[rH,rH];S.first=true;
+  return {bytes:spnBook([S],st),n:L.length,nKeys:keys.length,S:S};
+}
 function ProspectsPanel(p){
   var fy=SPRING?SPRING_FY:spnFY();
   var list=us(null),busy=us(false),cloud=us(false),filt=us('見込み'),q=us(''),edit=us(null),won=us(null);
@@ -26609,6 +26664,10 @@ function ProspectsPanel(p){
     h('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
       h('div',{style:{fontSize:15,fontWeight:800,color:SPRING_PINK}},'📋 見込み案件（'+fy+'年度・未確定）'),
       h('button',{className:'btn btn-xs btn-ol',disabled:busy[0],onClick:load},busy[0]?'読み込み中…':'🔄 最新を読み込む'),
+      h('button',{className:'btn btn-xs btn-ol','data-prosxlsx':1,disabled:busy[0]||!(list[0]||[]).some(function(x){return x.status==='見込み';}),title:'状態が「見込み」の案件を、部材ごとの一覧（以前の「未確定案件一覧」と同じ形）で Excel に出します',onClick:function(){/* v20.94 */
+        try{var X=prosXlsx(list[0],fy);ykPODownload(X.bytes,'春先_未確定案件一覧_'+fy+'年度_'+td2().replace(/-/g,'')+'.xlsx');p.toast&&p.toast('見込み案件 '+X.n+'件を Excel に出力しました');}
+        catch(e){p.toast&&p.toast('Excel を作れませんでした（'+(e&&e.message||e)+'）');}
+      }},'📥 Excelに出力（見込み）'),
       canEdit?h('button',{className:'btn btn-xs btn-nv','data-prosadd':1,onClick:function(){edit[1]({id:'pr_'+Date.now(),no:prosNextNo(L),name:'',delivery:'',month:'',note:'',lockNote:'',status:'見込み',wh:'',items:{},hist:[],_new:true});}},'＋ 見込み案件を追加'):null,
       canEdit?null:h('span',{style:{fontSize:11,color:'var(--g500)'}},'（見るだけ。直せるのは春先の担当・管理者）')
     ),
