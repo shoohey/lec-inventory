@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.97（在庫の二重の引き落としを防ぐ）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.98（ユーザー管理で権限・名前を変更）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -8075,6 +8075,21 @@ var USERS=[
    USERS[].pw に hashPw(平文) を保存。pw 未設定ユーザーは従来通りパスワード無しでログイン可（ロックアウト防止）。
    role: admin(管理者・全権) / user(事務・編集可) / sales(営業・閲覧+見積確認のみ=書込不可) */
 function hashPw(s){var h=5381;s=String(s||'');for(var i=0;i<s.length;i++){h=(((h<<5)+h)+s.charCodeAt(i))&0xffffffff;}return 'h'+(h>>>0).toString(36);}
+/* v20.98: ユーザー管理の「✏権限・名前」。戻り値 {err} か {name,role,changed,warn} */
+var USER_ROLE_LABEL={admin:'管理者',user:'事務（編集可）',sales:'営業（閲覧＋見積）'};
+function userEditRolePlan(users,u,nm,rs,me){
+  var name=String(nm==null?'':nm).replace(/\u3000/g,' ').trim();
+  if(!name)return {err:'名前が空欄です'};
+  var role={'1':'admin','2':'user','3':'sales'}[String(rs==null?'':rs).normalize('NFKC').trim()];
+  if(!role)return {err:'権限は 1（管理者）・2（事務）・3（営業）の番号で入れてください'};
+  if((users||[]).some(function(x){return x!==u&&String(x.name||'').trim()===name;}))return {err:'同じ名前のユーザーが既にいます（'+name+'）'};
+  var was=u.role||'user';
+  if(was==='admin'&&role!=='admin'&&!(users||[]).some(function(x){return x!==u&&x.role==='admin';}))return {err:'管理者が1人もいなくなるため変更できません'};
+  var warn='';
+  if(u.name===me&&was==='admin'&&role!=='admin')warn='★自分を管理者から外すと、このユーザー管理の画面で変更できなくなります。';
+  else if(u.name!==name)warn='案件や履歴に残っている前の名前（'+u.name+'）は、そのときの記録なのでそのまま残ります。';
+  return {name:name,role:role,changed:name!==u.name||role!==was,warn:warn};
+}
 function findUserByName(nm){return USERS.find(function(u){return u.name===nm;});}
 function roleOf(nm){var u=findUserByName(nm);return u?(u.role||'user'):(nm?'user':'');}
 /* v18.32 要望⑨: ログイン検証の純関数化。未登録氏名はログイン不可（従来は任意氏名がノーチェックで通過）。
@@ -13333,7 +13348,11 @@ var HELP_QA=[
     tip:'右上のバージョン（v19.xx）がお知らせの版と違うときも F5 で最新になります。',rel:[]},
   {id:'trouble-account',cat:'trouble',tab:null,ver:'v19.57',q:'新しい人のアカウントを作りたい・パスワードを変えたい',kw:['アカウント','ユーザー','パスワード','ログイン','発行'],
     steps:['管理者が右上の「👥 ユーザー管理」を開く','名前・拠点・権限（管理者／営業／事務）を入れて発行する','パスワードは各ユーザーの行のボタンで設定・変更できます'],
-    warn:'管理者の権限が必要です。',rel:[]}
+    warn:'管理者の権限が必要です。',rel:['user-role-edit']},
+  {id:'user-role-edit',cat:'trouble',tab:null,ver:'v20.98',q:'今いるユーザーの権限（管理者・事務・営業）や名前を変えたい',kw:['権限','管理者','管理者権限','事務','営業','名前','変更','ユーザー','アカウント','ユーザー管理'],
+    steps:['管理者が右上の「👥 ユーザー管理」を開く','変えたい人の行の「✏権限・名前」を押す','名前を確かめて OK、権限を番号（1 管理者・2 事務・3 営業）で入れて OK','確認の画面で OK'],
+    tip:'変えた人がログイン中なら、一度ログアウトして入り直すと新しい権限になります。案件や履歴に残っている前の名前は、そのときの記録なのでそのまま残ります。',
+    warn:'管理者の権限が必要です。管理者が1人もいなくなる変更はできません。',rel:['trouble-account']}
 ];
 /* 言い換え（同じグループの言葉は同じ意味として探す）。★よく聞かれる言い方があれば足す */
 var HELP_SYNONYMS=[
@@ -14490,6 +14509,25 @@ function App(){
                       saveUsers();cloudSave(userName[0],true);bumpUsers[1](bumpUsers[0]+1);
                       authMembersSave(function(ok,err){showToast(ok?'メールアドレスを保存しました':'メールアドレスは保存しましたが、権限の一覧を書き直せませんでした（'+(err||'')+'）');});
                     }},'📧メール'):null,
+                    /* v20.98（依頼書 2026-12-29_095729「事務/齋藤の権限を管理者権限に変更して」→ ユーザー「画面で権限を変えれるようにして」）:
+                       既存ユーザーの名前・権限を管理者が変える（userEditRolePlan で確かめてから USERS を書き換え、いつもの saveUsers → cloudSave で保存）。
+                       案件・履歴に残っている前の名前（作成者・操作した人）は、そのときの記録なので書き換えない */
+                    h('button',{className:'btn btn-xs btn-ol',style:{marginRight:2},'data-user-edit':u.id,title:'名前・権限（管理者／事務／営業）を変更',onClick:function(){
+                      var nm=prompt('「'+u.name+'」の名前（例: 管理者/齋藤）:',u.name);
+                      if(nm===null)return;
+                      var cur={admin:'1',user:'2',sales:'3'}[u.role||'user']||'2';
+                      var rs=prompt('「'+String(nm).trim()+'」の権限を番号で入力してください\n　1 = 管理者\n　2 = 事務（編集可）\n　3 = 営業（閲覧＋見積）',cur);
+                      if(rs===null)return;
+                      var pl=userEditRolePlan(USERS,u,nm,rs,userName[0]);
+                      if(pl.err){showToast(pl.err);return;}
+                      if(!pl.changed){showToast('変更はありません');return;}
+                      if(!confirm('ユーザーを変更します。\n\n名前: '+u.name+' → '+pl.name+'\n権限: '+USER_ROLE_LABEL[u.role||'user']+' → '+USER_ROLE_LABEL[pl.role]+(pl.warn?'\n\n'+pl.warn:'')+'\n\nよろしいですか？'))return;
+                      var wasMe=u.name===userName[0];
+                      u.name=pl.name;u.role=pl.role;
+                      saveUsers();cloudSave(userName[0],true);bumpUsers[1](bumpUsers[0]+1);
+                      if(wasMe){userName[1](pl.name);lsSet('lec_user_name',pl.name);lsSet('lec_user_role',pl.role);}
+                      showToast('変更しました: '+pl.name+'（'+USER_ROLE_LABEL[pl.role]+'）'+(wasMe?'':'。ご本人は一度ログアウトして入り直すと反映されます'));
+                    }},'✏権限・名前'),
                     /* v18 P2: パスワード設定/解除（管理者のみ）。v20.65: 2段階認証のときは使わない（パスワードは各自が変える） */
                     AUTH_ON?null:h('button',{className:'btn btn-xs btn-ol',style:{marginRight:2},title:'パスワードを設定/変更/解除',onClick:function(){
                       var pw=prompt('「'+u.name+'」のパスワードを入力（空欄で解除）:','');
