@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.98（ユーザー管理で権限・名前を変更）</title>
+<title>LEC｜MyプラECOロッカー 在庫管理・見積システム v20.99（集計から外した案件を見込み案件に追加）</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
 <style>
 :root{--nv:#1E3A5F;--nvl:#2A4F7A;--nvd:#142A45;--gn:#2D6A4F;--gnl:#40916C;--gnp:#D8F3DC;--bp:#E8F0FE;--yp:#FFF3CD;--rp:#FDECEA;--op:#FFF0E0;--pp:#F3E8FF;--pr:#7C3AED;--g50:#F8FAFC;--g100:#F1F5F9;--g200:#E2E8F0;--g300:#CBD5E1;--g400:#94A3B8;--g500:#64748B;--g600:#475569;--g700:#334155;--g900:#0F172A;--sh:0 1px 3px rgba(0,0,0,.08);--shm:0 4px 6px rgba(0,0,0,.06);--shl:0 10px 15px -3px rgba(0,0,0,.1);--rd:10px;--rl:14px}
@@ -13328,6 +13328,10 @@ var HELP_QA=[
     steps:['「部材在庫一覧」→「🌸 春先の必要部材」を開き、「⚙ 条件と変更履歴」を押す','通常の案件を入れるときは「集計に入れる通常の案件」に案件番号（例: QT-2026-396）を入れて「＋ 追加」','発注しない部材は「発注しない部材」の「＋ 部材を追加…」で選ぶ（やめるときは「外す」）','「💾 条件を保存」を押す','全量の発注書・3期分け・Excel は保存した条件で出し直す'],
     tip:'通常の案件はコピーせず、通常の案件管理の今の中身を数えます（通常の案件を直すと集計にも反映）。通常の在庫で仮押さえ・出荷済みの分は空き在庫に足し戻すので、二重には数えません。発注しない部材は必要数だけ出し、発注数は「発注不要」になります。',
     warn:'条件を変えられるのは 事務/岩上さん・管理者です。春先の案件を集計から外すときは、同じ画面の「集計から外す案件」のチェックを使います。',rel:[]},
+  {id:'spring-pros-excl',cat:'spring',tab:'orders',ver:'v20.99',q:'「集計から外す案件」にチェックした案件を見込み案件に入れたい',kw:['見込み','見込み案件','集計から外す','外した案件','追加','未確定','春先の必要部材'],
+    steps:['春先の案件管理の「📋 見込み案件」を開く','「📥 集計から外した案件から追加」を押す','追加する案件にチェック（すでに見込みにある案件・同じ学校の見込みがある案件・失注・部材の無い案件は最初はチェックなし）','「選んだ ○件を見込み案件に追加」→ 確認で OK'],
+    tip:'部材は春先の必要部材と同じ数え方で入ります。元の案件と「集計から外す案件」の設定は変わりません。同じ学校の見込みがあるときは「⚠ 同じ学校の見込み」と出るので、二重に数えないよう確かめてください。',
+    warn:'直せるのは春先の担当・管理者です。',rel:['spring-pros-xlsx']},
   {id:'spring-pros-xlsx',cat:'spring',tab:'orders',ver:'v20.94',q:'春先の見込み案件（未確定案件）を一覧で Excel に出したい',kw:['見込み','見込み案件','未確定','未確定案件一覧','Excel','エクセル','出力','抽出','一覧'],
     steps:['春先モードの「案件管理」で「📋 見込み案件」タブを開く','「📥 Excelに出力（見込み）」を押す','行が部材・列が見込み案件の一覧（以前の「未確定案件一覧」と同じ形）がダウンロードされます'],
     tip:'出すのは状態が「見込み」の案件だけです（受注・失注は出ません）。見出しは No・案件名・納品予定・補足事項・錠前・倉庫、左に部材ごとの必要数の合計と箱数（入数で割った数）、最下行に小計が出ます。',
@@ -26714,9 +26718,87 @@ function prosXlsx(list,fy){
   S.freeze=[C0,rH+1];S.titles=[rH,rH];S.first=true;
   return {bytes:spnBook([S],st),n:L.length,nKeys:keys.length,S:S};
 }
+/* ===== v20.99（2026-12-29 ユーザー「集計から外す案件にチェックが入っているのを案件管理の見込み案件にいれて欲しい」→「今後も使えるボタンを作る」）=====
+   春先の必要部材の「集計から外す案件」（spring-parts-cfg の exclude[年度]）の案件を一覧にし、選んだものを見込み案件に1件ずつ足す。
+   ・部材は春先の必要部材と同じ数え方（spnOrderItems。通常の案件は normal）。案件そのもの・集計から外す設定は変えない（コピーして足すだけ）。
+   ・登録済みの見分け: 見込み案件の fromNo（この機能で足したもの）・案件番号の紐づけ（orderNo）・履歴に案件番号（12/28 TRIBE 高井さんの取込・登録の記録）。
+   ・最初からチェックを付けるのは、まだ見込みに無く・部材があり・失注でも受注以降でもなく・同じ学校の見込み（名前が似ている）も無い案件（別案の二重数えを防ぐ）。似ている案件も選べば足せる */
+function prosFromExclReg(list,no){
+  return (list||[]).find(function(x){return x&&(x.fromNo===no||x.orderNo===no||(x.hist||[]).some(function(h){return String(h&&h.txt||'').indexOf(no)>=0;}));})||null;
+}
+function prosFromExclRows(nos,spOrders,normal,list){
+  function key(s){return String(s||'').replace(/[\s　]/g,'').replace(/^(株式会社|有限会社)/,'').slice(0,6);}
+  return (nos||[]).map(function(no){
+    var o=(spOrders||[]).find(function(x){return x.no===no;}),isN=false;
+    if(!o){o=(normal||[]).find(function(x){return x.no===no;});isN=!!o;}
+    if(!o)return {no:no,miss:true,def:false,why:'案件が見つかりません'};
+    var r=spnOrderItems(o,isN),its={};Object.keys(r.items||{}).forEach(function(k){var q=parseInt(r.items[k])||0;if(q>0)its[k]=q;});
+    var n=Object.keys(its).length,name=r.cust+(r.end?'（納品先: '+r.end+'）':'');
+    var reg=prosFromExclReg(list,no),ek=key(r.end||r.cust);
+    var sim=ek?(list||[]).filter(function(x){return x&&x!==reg&&x.status==='見込み'&&key(x.name).length&&(String(x.name||'').replace(/[\s　]/g,'').indexOf(ek)>=0);}).map(function(x){return 'No'+x.no+' '+x.name;}):[];
+    var late=['受注確定','出荷指示','出荷完了','納品完了'].indexOf(o.status)>=0,lost=isLostOrder(o);
+    var why=reg?'見込みに登録済み（No'+reg.no+'）':lost?'失注の案件':!n?'部材がありません':late?'「'+stLabel(o.status)+'」の案件':'';
+    return {no:no,o:o,normal:isN,status:o.status,name:name,wh:SPN_WH_GROUP[o.wh]||'',items:its,n:n,dlv:r.dlv||'',reg:reg,sim:sim,alt:o.altGrp&&o.altGrp!==o.no?o.altGrp:'',def:!why&&!sim.length,why:why};
+  });
+}
+function prosItemFromExcl(row,no,at,by){
+  var m=String(row.dlv||'').match(/^(\d{4})\/(\d{2})/);
+  return {id:'pr_'+Date.now()+'_'+String(row.no).replace(/\W/g,''),no:no,name:row.name,delivery:row.dlv||'',month:m?m[1]+'-'+m[2]:'',note:'案件 '+row.no+'（'+(row.status||'')+'）から',lockNote:'',status:'見込み',wh:row.wh||'',items:Object.assign({},row.items),fromNo:row.no,
+    updatedAt:at,updatedBy:by,hist:[{at:at,by:by,txt:'集計から外した案件から「'+row.no+'」を新規登録（部材 '+row.n+'行）'}]};
+}
+function ProsFromExclModal(p){
+  var rows=us(null),sel=us({}),busy=us(false),err=us('');
+  ue(function(){
+    spnCfgLoad(function(){
+      spnLoadData(p.fy,function(d){
+        var nos=((SPN_CFG&&SPN_CFG.exclude)||{})[p.fy]||[];
+        try{var R=prosFromExclRows(nos,d.orders,d.normal,p.list);rows[1](R);var s={};R.forEach(function(r){if(r.def)s[r.no]=true;});sel[1](s);}
+        catch(e){err[1](String(e&&e.message||e));rows[1]([]);}
+      });
+    });
+  },[]);
+  var R=rows[0]||[],n=R.filter(function(r){return sel[0][r.no];}).length;
+  var th={padding:'4px 6px',fontSize:10,background:SPRING_PINK,color:'#fff',whiteSpace:'nowrap',textAlign:'left'},td={padding:'4px 6px',fontSize:11,borderBottom:'1px solid var(--g100)',verticalAlign:'top'};
+  function go(){
+    var pick=R.filter(function(r){return sel[0][r.no]&&!r.miss;});if(!pick.length)return;
+    if(!confirm(pick.length+'件を見込み案件に追加します（状態「見込み」）。\n\n'+pick.map(function(r){return '・'+r.no+' '+r.name;}).join('\n')+'\n\n元の案件と「集計から外す案件」の設定は変わりません。よろしいですか？'))return;
+    busy[1](true);
+    var at=spnYmdHm(new Date()),by=userDisplayName(p.me)||p.me||'',base=parseInt(prosNextNo(p.list),10),i=0,okN=0,last=null;
+    (function next(){
+      if(i>=pick.length){busy[1](false);p.onDone(last,okN,pick.length);return;}
+      var it=prosItemFromExcl(pick[i],String(base+i),at,by);i++;
+      prosSave(p.fy,it,false,p.me,function(ok,l){if(ok||!prosCloudOk())okN++;if(l)last=l;next();});
+    })();
+  }
+  return h('div',{className:'mbg',onClick:function(e){if(e.target===e.currentTarget&&!busy[0])p.onClose();}},
+    h('div',{className:'mdl','data-prosexcl':1,style:{maxWidth:1000,width:'96vw'},onClick:function(e){e.stopPropagation();}},
+      h('div',{className:'mh'},h('h2',null,'📥 集計から外した案件を見込み案件に追加（'+p.fy+'年度）'),h('button',{className:'mx',disabled:busy[0],onClick:p.onClose},'×')),
+      h('div',{className:'mb'},
+        h('div',{style:{fontSize:11,color:'var(--g500)',lineHeight:1.7,marginBottom:6}},'「🌸 春先の必要部材」の「集計から外す案件」にチェックが入っている案件です。チェックした案件の部材を、見込み案件として1件ずつ追加します（元の案件と集計の設定は変わりません）。',h('br'),'すでに見込みにある案件・同じ学校の見込みがある案件（別案など）・失注・部材の無い案件・受注確定以降の案件は、最初はチェックしていません。必要ならチェックして追加できます（同じ学校を二重に数えないよう確かめてください）。'),
+        err[0]?h('div',{style:{color:'#B91C1C'}},'読み込めませんでした: '+err[0]):null,
+        rows[0]===null?h('div',{style:{color:'var(--g500)'}},'読み込み中…'):!R.length?h('div',{style:{color:'var(--g500)'}},'集計から外す案件はありません。'):
+        h('div',{style:{overflowX:'auto',maxHeight:'60vh'}},h('table',{style:{borderCollapse:'collapse',width:'100%'}},
+          h('thead',null,h('tr',null,['','案件番号','案件名','状態','倉庫','部材','メモ'].map(function(t,i){return h('th',{key:i,style:th},t);}))),
+          h('tbody',null,R.map(function(r){
+            return h('tr',{key:r.no,'data-prosexcl-row':r.no,style:{background:r.reg?'#F0FFF4':r.def?undefined:'#F9FAFB'}},
+              h('td',{style:td},h('input',{type:'checkbox','data-prosexcl-chk':r.no,checked:!!sel[0][r.no],disabled:busy[0]||!!r.miss||!r.n,onChange:function(e){var s=Object.assign({},sel[0]);s[r.no]=e.target.checked;sel[1](s);}})),
+              h('td',{style:Object.assign({},td,{whiteSpace:'nowrap',fontWeight:700})},r.no,r.normal?h('div',{style:{fontSize:9,color:'var(--g500)'}},'通常の案件'):null),
+              h('td',{style:td},r.name||'−'),
+              h('td',{style:Object.assign({},td,{whiteSpace:'nowrap'})},r.status?stLabel(r.status):'−'),
+              h('td',{style:td},((PROS_WHS.find(function(a){return a[0]===(r.wh||'');})||['','未定'])[1])),
+              h('td',{style:Object.assign({},td,{textAlign:'right'})},r.n?r.n+'行':'−'),
+              h('td',{style:Object.assign({},td,{fontSize:10})},
+                r.why?h('div',{style:{color:r.reg?'#276749':'#718096',fontWeight:700}},r.why):null,
+                r.alt?h('div',{style:{color:'#975A16'}},'別案（'+r.alt+' の案）'):null,
+                r.sim.length?h('div',{style:{color:'#B45309'}},'⚠ 同じ学校の見込み: '+r.sim.slice(0,3).join('／')):null));
+          }))))),
+      h('div',{className:'mf'},
+        h('span',{style:{fontSize:11,color:'var(--g500)',marginRight:'auto'}},n+'件を選択'),
+        h('button',{className:'btn btn-nv','data-prosexcl-go':1,disabled:busy[0]||!n,onClick:go},busy[0]?'追加しています…':'選んだ '+n+'件を見込み案件に追加'))));
+}
 function ProspectsPanel(p){
   var fy=SPRING?SPRING_FY:spnFY();
-  var list=us(null),busy=us(false),cloud=us(false),filt=us('見込み'),q=us(''),edit=us(null),won=us(null);
+  var list=us(null),busy=us(false),cloud=us(false),filt=us('見込み'),q=us(''),edit=us(null),won=us(null),exc=us(false);
   var me=p.userName||curUserName(),canEdit=prosCanEdit(me);
   function load(){busy[1](true);prosLoad(fy,function(l,ok){list[1](l);cloud[1](ok);busy[1](false);});}
   ue(function(){load();},[]);
@@ -26760,8 +26842,11 @@ function ProspectsPanel(p){
         catch(e){p.toast&&p.toast('Excel を作れませんでした（'+(e&&e.message||e)+'）');}
       }},'📥 Excelに出力（見込み）'),
       canEdit?h('button',{className:'btn btn-xs btn-nv','data-prosadd':1,onClick:function(){edit[1]({id:'pr_'+Date.now(),no:prosNextNo(L),name:'',delivery:'',month:'',note:'',lockNote:'',status:'見込み',wh:'',items:{},hist:[],_new:true});}},'＋ 見込み案件を追加'):null,
+      canEdit?h('button',{className:'btn btn-xs btn-ol','data-prosexcl-open':1,disabled:busy[0]||list[0]===null,title:'春先の必要部材の「集計から外す案件」から、見込み案件に追加します',onClick:function(){exc[1](true);}},'📥 集計から外した案件から追加'):null,/* v20.99 */
       canEdit?null:h('span',{style:{fontSize:11,color:'var(--g500)'}},'（見るだけ。直せるのは春先の担当・管理者）')
     ),
+    exc[0]?h(ProsFromExclModal,{fy:fy,list:L,me:me,onClose:function(){exc[1](false);},onDone:function(l,ok,all){exc[1](false);if(l)list[1](l);
+      p.toast&&p.toast(prosCloudOk()?(ok===all?'見込み案件に '+ok+'件追加しました':'見込み案件に '+ok+'件追加しました（'+(all-ok)+'件は保存できませんでした。もう一度お試しください）'):(TRAINING?'トレーニングのため、この画面の中だけで追加しました（保存はしません）':'クラウドに接続していないため、この画面の中だけで追加しました'));}}):null,
     h('div',{style:{fontSize:11,color:'var(--g500)',marginTop:4,lineHeight:1.7}},
       'まだ確定していない春先の案件です。見積番号・仮押さえ・売上集計には入りません。確定したら通常どおり春先の案件を登録し、ここでは「受注」にして案件番号を紐づけてください。',
       h('br'),'部材在庫の「🌸 春先の必要部材」で「見込み案件を含める」にすると、状態が「見込み」の案件の部材も足して計算します。'),
